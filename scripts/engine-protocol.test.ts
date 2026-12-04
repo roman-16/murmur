@@ -3,15 +3,12 @@ import {expect, test} from 'bun:test';
 import {
     descriptionOf,
     lineOf,
-    planOf,
     spokenText,
     transcribedOf
 } from '../src/lib/transcription/engine-protocol.ts';
 
 test('each kind of line the engine prints is told apart', () => {
     expect(lineOf('{"partial": "And so"}')).toEqual({kind: 'partial', text: 'And so'});
-    expect(lineOf('{"progress": {"done": 5, "total": 10}}'))
-        .toEqual({kind: 'progress', progress: {done: 5, total: 10}});
     expect(lineOf('{"error": "bad.gguf isn\'t a speech model the engine can run"}'))
         .toEqual({kind: 'error', message: 'bad.gguf isn\'t a speech model the engine can run'});
     expect(lineOf('{"result": {"text": ""}}')).toEqual({kind: 'result', result: {text: ''}});
@@ -60,12 +57,6 @@ test('a model is described by what it can do and the settings it takes', () => {
 
 test('a model on the processor has no device', () => {
     expect(descriptionOf({device: null}).device).toBeNull();
-});
-
-test('what is left to download is counted in bytes', () => {
-    expect(planOf({bytes: 163405681, hosts: ['huggingface.co']}))
-        .toEqual({bytes: 163405681, hosts: ['huggingface.co']});
-    expect(planOf({})).toEqual({bytes: 0, hosts: []});
 });
 
 test('a dictation answers with its text', () => {

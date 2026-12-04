@@ -29,7 +29,7 @@ Without devbox you need Bun, GJS, GLib's tools, `just`, `librsvg`, Python, `uv` 
 just build        # compile src/ into dist/
 just check        # type-check only
 just lint         # oxlint, type-check, the process boundary and the changelog; run before every commit
-just test         # check the changelog parser, how a transcript is put together, the context log, and the engine's answers
+just test         # check the changelog parser, how a transcript is put together, the context log, the engine's files and answers, and the engine
 just test-shell   # drive the panel with a real pointer in a throwaway nested shell
 just dev          # run in a throwaway, isolated nested GNOME Shell
 just install      # symlink dist/ into your extensions dir
@@ -45,7 +45,7 @@ just pack         # build the .shell-extension.zip
 nix build         # build the extension through the flake, as a Nix install does
 ```
 
-`just dev` boots a nested GNOME Shell with its own `XDG_DATA_HOME`, picks up the API keys and the `LOCAL_MODEL` in `.env`, borrows the engine you downloaded for This computer, and touches nothing in your real session. It also unsets `GTK_IM_MODULE`, because the desktop session points clients at ibus and the nested one runs none: a GTK client that cannot reach its input method never enables the Wayland text-input protocol, so every field in the nested session would look like no field and every dictation would go to the clipboard. It is the fastest way to try a change; a real session needs a log out and back in for every reload, because Wayland cannot restart the shell in place.
+`just dev` boots a nested GNOME Shell with its own `XDG_DATA_HOME`, picks up the API keys and the `LOCAL_MODEL` in `.env`, runs This computer's engine as it is in `engine/`, on the transcribe.cpp and helper models already on this computer, from a Nix install or a download, and touches nothing in your real session. It also unsets `GTK_IM_MODULE`, because the desktop session points clients at ibus and the nested one runs none: a GTK client that cannot reach its input method never enables the Wayland text-input protocol, so every field in the nested session would look like no field and every dictation would go to the clipboard. It is the fastest way to try a change; a real session needs a log out and back in for every reload, because Wayland cannot restart the shell in place.
 
 Inside that session the shortcuts are **`Super+J`** to dictate and **`Super+K`** to record, set by `DICTATION_SHORTCUT` and `RECORDING_SHORTCUT` in `.env`, because a key combination belongs to one compositor: your own session matches `Super+Space` first and the nested shell never sees it. When a run in a window does need the real combination, `scripts/nested-shell.sh` borrows it from your session and gives it back on exit; a headless run, like the demo's, takes nothing from your session.
 
@@ -58,14 +58,15 @@ src/stylesheet.css     geometry for the panel; its colours come from the shell t
 src/lib/               shared by both, Gio and GLib only: settings, history, the recording files and their context log, the D-Bus contract, and the transcript
 src/lib/shell/         shell-only: dictation, recording, audio, what is around a recording, media players, panel, indicators, insertion, focus, notifications
 src/lib/prefs/         preferences-only: rows, shortcut capture, dotool diagnostics, names and terms, history page
-src/lib/transcription/ the ways audio becomes text, the table of services, and This computer's engine
+src/lib/transcription/ the ways audio becomes text, the table of services, and how This computer's engine is downloaded and run
+engine/                This computer's engine, the murmur-engine package on PyPI
 ```
 
 `audio.ts` is everything Murmur hears, through GStreamer pipelines inside the shell: a `Microphone` for a dictation, whose samples are collected from the main loop because GJS cannot run on GStreamer's threads, a `Recorder` that lays the microphone and the default output's monitor side by side, as the two channels of an Opus file it writes as it goes and tags as Murmur's, and the pieces a recording is cut into for transcription, one channel at a time.
 
 A dictation is `dictation.ts`, the panel and the delivery, around `session.ts`, which meters the microphone, watches for silence, and hands the audio to a `Transcription` - the seam every service's dictation comes through: fed chunks, told when the microphone is released, and finally the words. There are three implementations of it. `stream.ts` holds a WebSocket open for the dictation and drives a `StreamProtocol` - the endpoint, the frames to send, and the events to make of what comes back, which is most of `xai.ts`. `upload-transcription.ts` keeps the audio and hands it, as a WAV, to the service's `DictationSender` when the dictation ends, which is how `mistral.ts` and `openrouter.ts` take a dictation. `local.ts` pipes the audio into This computer's engine as it is heard.
 
-This computer's engine is `engine.py`, a Python script run by `engine.ts` as a process of its own for one job - describe a model, try its settings, download the engine, transcribe a dictation or a piece - which answers one JSON object a line, read by `engine-protocol.ts`. It is Python because the engine, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), is a C library that Python's standard library can call and GJS cannot, and a process of its own because a model running in the compositor would stall the desktop. `engine.json` pins the engine's files and their checksums, for the download and for `flake.nix` alike. Murmur knows no model by name: what a model can do and which settings it takes come from the engine, and the preferences show exactly that, so a family the engine learns needs nothing from Murmur.
+This computer's engine is `engine/`, the Python package `murmur-engine`, run by `engine.ts` as `python3 -m murmur_engine`, a process of its own for one job - describe a model, try its settings, transcribe a dictation or a piece - which answers one JSON object a line, read by `engine-protocol.ts`. It is Python because the engine, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), is a C library that Python's standard library can call and GJS cannot, and a process of its own because a model running in the compositor would stall the desktop. It is a package on PyPI because extensions.gnome.org reviews no Python, so the extension carries none. `engine.ts` downloads it with transcribe.cpp and the two helper models, checks each file against `engine.json`, unpacks each wheel into a folder of its own with Python's `zipfile`, and puts those folders on the engine's `PYTHONPATH`; `engine-files.ts` decides what is missing from what is on disk. The engine itself makes no connection. Murmur knows no model by name: what a model can do and which settings it takes come from the engine, and the preferences show exactly that, so a family the engine learns needs nothing from Murmur.
 
 A recording is `recording.ts`, the pill and the notifications, around `recording-files.ts`, which names the files and remembers which still owe a transcript. A recording goes to the service in pieces of at most the length `recording-piece-minutes` holds, one channel at a time, and its seam is a `RecordingTranscriber`, one channel of one piece in and what was said out, each utterance with its times and the service's speaker label. This computer's runs the engine on the piece as a WAV. Each cloud service's is a few lines over `upload.ts`, which streams the file up as a form or as JSON, sends it again when the service is busy or slow to answer for the piece's length, and hands back the service's answer for the service to read. `transcript.ts` puts the pieces back together: it keeps what each piece heard between its own cuts, matches speaker labels across cuts by the stretch two pieces both heard, and writes the lines. It imports nothing, so `just test` runs it under Bun.
 
@@ -75,7 +76,7 @@ A file picked under **Transcribe a file** goes through the same `Recordings`. Th
 
 Adding a service means one module holding both halves, a row in `PROVIDERS`, its keys in the schema, and what it still needs before it can run in `setup.ts`. Nothing else in Murmur knows which one is selected.
 
-`just build` compiles the TypeScript into `dist/`, copies `src/stylesheet.css`, the engine's `engine.py` and `engine.json`, and `schemas/` alongside it, and writes `metadata.json` with the `version-name` [`CHANGELOG.md`](CHANGELOG.md) declares. That is the layout GNOME Shell loads.
+`just build` compiles the TypeScript into `dist/`, copies `src/stylesheet.css` and `schemas/` alongside it, writes `metadata.json` with the `version-name` [`CHANGELOG.md`](CHANGELOG.md) declares, and builds `murmur-engine`'s wheel into `engine/dist/` to write `engine.json` with it pinned beside the files `src/lib/transcription/engine.json` pins. That is the layout GNOME Shell loads.
 
 The two halves run in **different processes** that load different libraries. Importing `Clutter`, `Meta`, `Shell` or `St` into the preferences, or `Adw`, `Gdk` or `Gtk` into the shell, fails at load time. `just lint` greps for it and fails the build, so the boundary is checked rather than remembered.
 
@@ -93,7 +94,7 @@ The two halves run in **different processes** that load different libraries. Imp
 
 ## Testing a change
 
-`just test` covers the changelog parser, because that one decides what gets published, and `transcript.ts` and `context-log.ts`, because what a transcript says about who spoke, when, and what was going on is decided there and nowhere a service could check it. It also covers what Murmur makes of the engine's answers, and the parts of `engine.py` that need no engine: how speech and voices become timed lines, and what is left to download.
+`just test` covers the changelog parser, because that one decides what gets published, and `transcript.ts` and `context-log.ts`, because what a transcript says about who spoke, when, and what was going on is decided there and nowhere a service could check it. It also covers what Murmur makes of the engine's answers and what it has left to download, and the parts of `engine/` that need no engine: how speech and voices become timed lines.
 
 `just test-shell` covers the panel, by building it inside a throwaway headless GNOME Shell and clicking it with a real pointer. Run it after anything under `src/lib/shell/`; [`scripts/shell-test/README.md`](scripts/shell-test/README.md) explains why it needs a whole compositor, and why a synthetic click that never lands makes for a test that cannot fail. It is not in CI, because a runner has no GNOME Shell.
 
@@ -138,6 +139,8 @@ It runs a dictation in an isolated headless shell against a scripted transcripti
 A section may open with `### Highlights` above the categories - the few bullets somebody skims to learn what the release is about, each restating an entry below it rather than adding to it. A release that amounts to bug fixes has none.
 
 The section is written when the release is cut, from the commits since the last tag, so there is no `[Unreleased]` heading accumulating between releases and a push that is not a release leaves the file untouched. `just notes` prints the version and the notes the file would publish.
+
+The engine has a version of its own, in `engine/pyproject.toml`, raised with every change under `engine/`: `just lint` fails when the wheel differs from the one PyPI holds under the same version. A release publishes a version PyPI does not have yet, before it tags, through the trusted publisher PyPI keeps for `release.yml`, and the zip pins that wheel. People who transcribe on their own computer download the engine again only when its version or what it runs on changes.
 
 The **Release** workflow runs when **Check** passes on `main`, reads the newest section, and stops there when a release for it is already published, which is what nearly every push does, in seconds. Otherwise it builds, packs, tags, and publishes the GitHub release with that section as its notes. The tag is pushed last on purpose: it is fetched by users and it names the release, so nothing that outlives a failed run happens until everything that can fail has passed.
 

@@ -20,7 +20,7 @@ There is no way to point Murmur at a service it does not know, or at a transcrip
 
 ## On this computer, the engine is a download of its own
 
-extensions.gnome.org does not let an extension carry programs, so This computer's engine is not in the extension: the preferences download it, 163 MB once, after you press **Download**, and again when an update of Murmur needs a newer one. It runs in Python 3.9 or later, which most GNOME desktops have and the preferences ask for when they do not. Installed with Nix, the package brings all of it.
+extensions.gnome.org does not let an extension carry programs or Python, so This computer's engine is not in the extension: the preferences download it, 163 MB once, after you press **Download**, and what changed when an update of Murmur needs a newer one. It runs in Python 3.9 or later, which most GNOME desktops have and the preferences ask for when they do not. Installed with Nix, the package brings all of it.
 
 The downloaded engine is built for the usual Linux systems. On NixOS it finds neither the C++ library nor Vulkan it needs, so there it comes from the Nix package.
 

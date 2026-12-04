@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Adding a version section here is what publishes a release, so this file is the one place a version is decided: see [Releasing](CONTRIBUTING.md#releasing). Versions that shipped before this file existed are on the [releases page](https://github.com/roman-16/murmur/releases).
 
+## [2.5.0] - 2026-12-04
+
+### Changed
+
+- This computer's engine is `murmur-engine` from PyPI, which **Download** installs with transcribe.cpp and the two helper models, and the **Engine** row names each before you press it.
+- An update of This computer's engine downloads only what changed, and the **Engine** row says which.
+- Outside Nix, an engine downloaded with 2.2.0 to 2.4.0 is downloaded again, 163 MB once. `~/.local/share/murmur@roman-16.github.io/engine/0.5.0` is no longer read and can be deleted.
+
 ## [2.4.0] - 2026-11-28
 
 ### Highlights

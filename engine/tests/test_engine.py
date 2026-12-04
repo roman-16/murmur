@@ -1,5 +1,4 @@
 import ctypes
-import importlib.util
 import json
 import os
 import tempfile
@@ -7,10 +6,7 @@ import unittest
 import wave
 from unittest import mock
 
-HELPER = os.path.join(os.path.dirname(__file__), '..', 'src', 'lib', 'transcription', 'engine.py')
-SPEC = importlib.util.spec_from_file_location('engine', HELPER)
-engine = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(engine)
+from murmur_engine import engine
 
 SECOND = engine.SAMPLE_RATE
 
@@ -106,69 +102,10 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(engine.reason(error), 'invalid argument')
 
 
-class DownloadTest(unittest.TestCase):
-    def setUp(self):
-        self.root = tempfile.TemporaryDirectory()
-        self.addCleanup(self.root.cleanup)
-        self.pins = {
-            'files': [
-                {'name': 'speech.gguf', 'purpose': 'speech', 'sha256': '', 'size': 4,
-                 'url': 'https://huggingface.co/speech.gguf'},
-                {'machine': 'x86_64', 'name': 'native.whl', 'purpose': 'engine', 'sha256': '',
-                 'size': 8, 'url': 'https://files.pythonhosted.org/native.whl'},
-            ],
-            'version': '2.0.0',
-        }
-        patches = [
-            mock.patch.object(engine, 'pins', lambda: self.pins),
-            mock.patch.object(engine.platform, 'machine', lambda: 'x86_64'),
-        ]
-        for patch in patches:
-            patch.start()
-            self.addCleanup(patch.stop)
-
-    def place(self, version, *files):
-        directory = os.path.join(self.root.name, version)
-        os.makedirs(os.path.join(directory, 'files'))
-        for name, size in files:
-            with open(os.path.join(directory, 'files', name), 'wb') as file:
-                file.write(bytes(size))
-        return directory
-
-    def test_everything_is_downloaded_the_first_time(self):
-        directory = os.path.join(self.root.name, '2.0.0')
-        self.assertEqual(engine.plan({'engine': directory}),
-                         {'bytes': 12, 'hosts': ['files.pythonhosted.org', 'huggingface.co']})
-
-    def test_an_update_keeps_the_models_it_already_has(self):
-        self.place('1.0.0', ('speech.gguf', 4))
-        directory = os.path.join(self.root.name, '2.0.0')
-        self.assertEqual(engine.plan({'engine': directory}),
-                         {'bytes': 8, 'hosts': ['files.pythonhosted.org']})
-
-    def test_a_file_of_the_wrong_size_is_downloaded_again(self):
-        directory = self.place('2.0.0', ('speech.gguf', 3))
-        self.assertEqual(engine.plan({'engine': directory})['bytes'], 12)
-
-    def test_a_ready_engine_needs_nothing(self):
-        directory = self.place('2.0.0')
-        with open(os.path.join(directory, 'ready'), 'w') as marker:
-            marker.write('2.0.0')
-        self.assertEqual(engine.plan({'engine': directory}), {'bytes': 0, 'hosts': []})
-
-    def test_a_computer_the_engine_is_not_made_for_is_told_so(self):
-        with mock.patch.object(engine.platform, 'machine', lambda: 'riscv64'):
-            with self.assertRaises(engine.Refusal):
-                engine.plan({'engine': os.path.join(self.root.name, '2.0.0')})
-
-
 class AnswerTest(unittest.TestCase):
     def test_an_unknown_command_answers_with_an_error(self):
-        with mock.patch.object(engine.sys, 'argv', ['engine.py', 'sing']), \
+        with mock.patch.object(engine.sys, 'argv', ['murmur_engine', 'sing']), \
                 mock.patch('builtins.print') as printed:
             self.assertEqual(engine.main(), 1)
         self.assertEqual(json.loads(printed.call_args.args[0]), {'error': 'No command is named sing'})
 
-
-if __name__ == '__main__':
-    unittest.main()

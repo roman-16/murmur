@@ -133,17 +133,37 @@ fi
 # text-input to the nested compositor directly.
 unset GTK_IM_MODULE QT_IM_MODULE QT_IM_MODULES XMODIFIERS
 
-engine="${XDG_DATA_HOME:-$HOME/.local/share}/$uuid/engine"
+# This computer runs the engine as it is in engine/, on the transcribe.cpp and
+# the helper models already on this computer, from a package or a download. The
+# extension takes dist/engine for an engine that came with it.
+dev_engine() {
+    local dir python='' files='' path="$PWD/engine/src" folder
+    local downloaded="${XDG_DATA_HOME:-$HOME/.local/share}/$uuid/engine"
+    while read -r dir; do
+        if [ -x "$dir/gnome-shell/extensions/$uuid/engine/python" ]; then
+            python="$dir/gnome-shell/extensions/$uuid/engine/python"
+            files="$dir/gnome-shell/extensions/$uuid/engine/files"
+            break
+        fi
+    done < <(data_dirs)
+    if [ -z "$python" ] && [ -d "$downloaded/site" ]; then
+        python=$(command -v python3)
+        files="$downloaded/files"
+        for folder in "$downloaded"/site/transcribe_cpp*; do
+            path="$path:$folder"
+        done
+    fi
+    [ -n "$python" ] || return 0
+    mkdir --parents dist/engine
+    ln --symbolic --force --no-dereference --no-target-directory "$files" dist/engine/files
+    printf '#!/bin/sh\nPYTHONDONTWRITEBYTECODE=1 PYTHONPATH=%q exec %q "$@"\n' "$path" "$python" >dist/engine/python
+    chmod +x dist/engine/python
+}
+
+dev_engine
 
 export XDG_CACHE_HOME="$tmp/cache" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" \
     XDG_STATE_HOME="$tmp/state"
-
-# The engine This computer transcribes with is a download of its own, which a
-# throwaway profile would otherwise make again on every run.
-if [ -d "$engine" ]; then
-    mkdir --parents "$XDG_DATA_HOME/$uuid"
-    ln --symbolic "$engine" "$XDG_DATA_HOME/$uuid/engine"
-fi
 
 # dotool types through /dev/uinput into the machine's own seat, which a headless
 # session does not read: the keys would land in whatever the desktop, or its

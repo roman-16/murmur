@@ -17,23 +17,30 @@ deps:
     fi
 
 # Compile src/ into dist/, the directory GNOME Shell loads
-build: deps
+build: deps engine-wheel
     rm --recursive --force '{{dist}}'
     {{tsc}}
     bun '{{root}}/scripts/metadata.ts' > '{{dist}}/metadata.json'
+    bun '{{root}}/scripts/engine-pins.ts' > '{{dist}}/lib/transcription/engine.json'
     cp '{{root}}/LICENSE' '{{root}}/src/stylesheet.css' '{{dist}}'
-    cp '{{root}}/src/lib/transcription/engine.json' '{{root}}/src/lib/transcription/engine.py' '{{dist}}/lib/transcription'
     cp --recursive '{{root}}/schemas' '{{dist}}'
+
+# Build murmur-engine's wheel into engine/dist, the one the extension pins
+[private]
+engine-wheel:
+    rm --recursive --force '{{root}}/engine/dist'
+    UV_PYTHON_PREFERENCE=only-system uv build --quiet --wheel --out-dir '{{root}}/engine/dist' '{{root}}/engine'
 
 # Type-check without emitting
 check: deps
     {{tsc}} --noEmit
 
-# Lint, type-check, check the process boundary and the changelog (quality gate)
-lint: deps boundaries
+# Lint, type-check, check the process boundary, the changelog and the engine's version (quality gate)
+lint: deps boundaries engine-wheel
     {{oxlint}}
     {{tsc}} --noEmit
     bun '{{root}}/scripts/changelog.ts' > /dev/null
+    bun '{{root}}/scripts/engine-pins.ts' --check > /dev/null
 
 # The shell process and the preferences process load disjoint libraries, so
 # lib/shell, lib/prefs and the modules shared by both must stay apart.
@@ -61,10 +68,10 @@ boundaries:
         {{root}}/src/lib/*.ts {{root}}/src/lib/transcription/*.ts
     exit $status
 
-# Check the changelog parser, the transcript, the context log and the engine's answers
+# Check the changelog parser, the transcript, the context log, the engine's files and answers, and the engine
 test:
     bun test '{{root}}/scripts'
-    PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover --start-directory '{{root}}/scripts' --pattern '*_test.py'
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH='{{root}}/engine/src' python3 -m unittest discover --start-directory '{{root}}/engine/tests'
 
 # Drive the panel with a real pointer in a throwaway nested GNOME Shell
 test-shell: build
@@ -75,6 +82,11 @@ test-shell: build
 review: build
     #!/usr/bin/env bash
     set -euo pipefail
+    python=$(find '{{dist}}' -name '*.py' -printf 'dist/%P\n')
+    if [ -n "$python" ]; then
+        sed 's/$/: extensions.gnome.org reviews no Python, so the extension carries none/; s/^/error: /' <<< "$python" >&2
+        exit 1
+    fi
     UV_PYTHON_PREFERENCE=only-system uvx \
         --from 'git+https://github.com/GNOME/extensions-web@{{shexli}}#subdirectory=shexli' \
         shexli --format json '{{dist}}' \
@@ -115,4 +127,4 @@ pack: build
 
 # Remove build output and installed dependencies
 clean:
-    rm --recursive --force '{{dist}}' '{{root}}/node_modules'
+    rm --recursive --force '{{dist}}' '{{root}}/engine/dist' '{{root}}/node_modules'

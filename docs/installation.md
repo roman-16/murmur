@@ -58,7 +58,7 @@ gnome-extensions enable murmur@roman-16.github.io
 
 Either way, log out and back in afterwards. GStreamer and its PipeWire plugin come with GNOME itself, whose shell is wrapped with them, and dotool is `pkgs.dotool` plus membership in the group that owns `/dev/uinput`.
 
-The package brings This computer's engine with it - Python, transcribe.cpp built against the store's Vulkan, and its two helper models - so with Nix there is nothing to download, only a model file to choose. That is about 400 MB in the closure, whether you transcribe on this computer or not.
+The package brings This computer's engine with it - Python, `murmur-engine`, transcribe.cpp built against the store's Vulkan, and its two helper models - so with Nix there is nothing to download, only a model file to choose. That is about 400 MB in the closure, whether you transcribe on this computer or not.
 
 On its own, `nix build` writes the extension to `result/share/gnome-shell/extensions/murmur@roman-16.github.io`.
 

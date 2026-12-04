@@ -12,7 +12,8 @@
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       metadata = builtins.fromJSON (builtins.readFile ./metadata.json);
-      engine = builtins.fromJSON (builtins.readFile ./src/lib/transcription/engine.json);
+      pins = (builtins.fromJSON (builtins.readFile ./src/lib/transcription/engine.json)).files;
+      engineProject = (builtins.fromTOML (builtins.readFile ./engine/pyproject.toml)).project;
 
       # CHANGELOG.md declares the version: its newest section is what the
       # release workflow publishes and what the extension reports.
@@ -38,18 +39,18 @@
           # the engine version the extension was written against, with nothing to
           # download and its libraries pointed at the store's.
           machine = pkgs.stdenv.hostPlatform.parsed.cpu.name;
-          pinned = builtins.filter (file: (file.machine or machine) == machine) engine.files;
+          pinned = builtins.filter (file: (file.machine or machine) == machine) pins;
           fetched =
             file:
             pkgs.fetchurl {
               inherit (file) name sha256 url;
             };
-          wheel = prefix: fetched (lib.findFirst (file: lib.hasPrefix prefix file.name) null pinned);
+          pin = prefix: lib.findFirst (file: lib.hasPrefix prefix file.name) null pinned;
           native = pkgs.python3Packages.buildPythonPackage {
             pname = "transcribe-cpp-native";
-            inherit (engine) version;
+            inherit (pin "transcribe_cpp_native-") version;
             format = "wheel";
-            src = wheel "transcribe_cpp_native-";
+            src = fetched (pin "transcribe_cpp_native-");
             nativeBuildInputs = [ pkgs.autoPatchelfHook ];
             buildInputs = [
               pkgs.stdenv.cc.cc.lib
@@ -58,14 +59,26 @@
           };
           binding = pkgs.python3Packages.buildPythonPackage {
             pname = "transcribe-cpp";
-            inherit (engine) version;
+            inherit (pin "transcribe_cpp-") version;
             format = "wheel";
-            src = wheel "transcribe_cpp-";
+            src = fetched (pin "transcribe_cpp-");
             dependencies = [ native ];
             pythonImportsCheck = [ "transcribe_cpp" ];
           };
-          python = pkgs.python3.withPackages (_: [ binding ]);
-          helperModels = builtins.filter (file: file.purpose != "engine") pinned;
+          engine = pkgs.python3Packages.buildPythonPackage {
+            pname = engineProject.name;
+            inherit (engineProject) version;
+            pyproject = true;
+            src = self;
+            sourceRoot = "source/engine";
+            build-system = [ pkgs.python3Packages.uv-build ];
+            dependencies = [ binding ];
+            pythonImportsCheck = [ "murmur_engine" ];
+          };
+          python = pkgs.python3.withPackages (_: [ engine ]);
+          helperModels = builtins.filter (
+            file: file.purpose == "speakers" || file.purpose == "speech"
+          ) pinned;
         in
         {
           default = pkgs.stdenv.mkDerivation {
@@ -75,6 +88,7 @@
             src = self;
 
             nativeBuildInputs = [
+              pkgs.bun
               pkgs.glib.dev
               pkgs.typescript
             ];
@@ -84,7 +98,8 @@
             buildPhase = ''
               runHook preBuild
               tsc --noCheck
-              cp src/lib/transcription/engine.json src/lib/transcription/engine.py dist/lib/transcription
+              install -D --target-directory=engine/dist ${engine.dist}/*.whl
+              HOME=$TMPDIR bun scripts/engine-pins.ts > dist/lib/transcription/engine.json
               glib-compile-schemas --strict schemas
               runHook postBuild
             '';
@@ -102,7 +117,6 @@
               ${lib.concatMapStrings (
                 file: "ln --symbolic ${fetched file} $engine/files/${file.name}\n"
               ) helperModels}
-              echo ${engine.version} > $engine/ready
               runHook postInstall
             '';
 

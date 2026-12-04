@@ -107,6 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -119,6 +120,9 @@ jobs:
 
       - name: Set up just
         uses: extractions/setup-just@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.3
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -138,6 +142,25 @@ jobs:
             lib
             LICENSE
           gettext-domain: murmur
+
+      # The zip downloads the engine wheel `just build` made, by its checksum, so
+      # that is the wheel PyPI gets. A version already there is the same wheel,
+      # which `--check` makes sure of.
+      - name: Look up murmur-engine on PyPI
+        id: engine
+        run: |
+          echo "state=$(bun scripts/engine-pins.ts --check)" >> "$GITHUB_OUTPUT"
+          echo "version=$(jq --raw-output '.files[] | select(.purpose == "engine") | .version' dist/lib/transcription/engine.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Build murmur-engine's source distribution
+        if: steps.engine.outputs.state == 'unpublished'
+        run: UV_PYTHON_PREFERENCE=only-system uv build --sdist --out-dir engine/dist engine
+
+      - name: Publish murmur-engine ${{ steps.engine.outputs.version }} to PyPI
+        if: steps.engine.outputs.state == 'unpublished'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: engine/dist/
 
       - name: Tag the release
         # The tag is the one thing here that outlives a failed run: it is fetched
@@ -200,6 +223,9 @@ jobs:
 
       - name: Set up just
         uses: extractions/setup-just@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.3
 
       - name: Install dependencies
         run: bun install --frozen-lockfile

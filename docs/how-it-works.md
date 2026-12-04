@@ -82,7 +82,7 @@ A GNOME extension runs in two places, and they share nothing but files on disk:
 
 Importing a shell type into the preferences, or a GTK type into the shell, crashes at load. `just lint` greps for exactly that and fails the build, so the boundary is enforced rather than remembered.
 
-This computer's engine is a process of its own, started by either half: `src/lib/transcription/engine.py`, run by Python 3. It is Python because the engine is a C library, which GJS cannot call into and Python's standard library can, and because a model loaded into the compositor would stall the desktop while it thinks.
+This computer's engine is a process of its own, started by either half: `murmur-engine`, a Python package Murmur publishes on PyPI from `engine/`, run as `python3 -m murmur_engine`. It is Python because the engine is a C library, which GJS cannot call into and Python's standard library can, and because a model loaded into the compositor would stall the desktop while it thinks. extensions.gnome.org reviews no Python, so the extension carries none: its own JavaScript downloads the engine with transcribe.cpp and two helper models, each checked against the checksum Murmur carries for it, and the engine connects to nothing.
 
 ## How a dictation becomes words
 
@@ -129,7 +129,7 @@ Both ends of a streamed dictation are bounded, so neither the panel nor the micr
 
 ### On this computer
 
-This computer's engine is `python3 engine.py transcribe` with the request - the model file, its settings, your names and terms - as one JSON argument. It reads the dictation from its standard input and answers on its standard output, one JSON object a line:
+This computer's engine is `python3 -m murmur_engine transcribe` with the request - the model file, its settings, your names and terms, and where the helper models are - as one JSON argument. It reads the dictation from its standard input and answers on its standard output, one JSON object a line:
 
 | Line | Meaning |
 | --- | --- |
@@ -157,7 +157,7 @@ Ten minutes stays well under the shortest of those limits; a longer **Piece leng
 
 OpenRouter does not say which models label speakers, time what they heard or take terms, and answers `400` to a request for something the model cannot do. Murmur then gives up the speakers, then the terms, then the times, one at a time, and remembers what the model turned away until the shell restarts. A piece without times is one line, at the moment the piece starts.
 
-This computer cuts each piece into 16 kHz WAV and runs `engine.py transcribe` on it, one piece at a time. The engine finds where speech is with a small model of its own, so every stretch has a time whether or not the chosen model gives any, and, on all but the microphone, a second small model tells the voices apart, up to four in a piece. Each stretch of one voice, at most thirty seconds, goes to the chosen model, and the engine answers with every word or stretch, its time and its voice.
+This computer cuts each piece into 16 kHz WAV and runs `murmur_engine transcribe` on it, one piece at a time. The engine finds where speech is with a small model of its own, so every stretch has a time whether or not the chosen model gives any, and, on all but the microphone, a second small model tells the voices apart, up to four in a piece. Each stretch of one voice, at most thirty seconds, goes to the chosen model, and the engine answers with every word or stretch, its time and its voice.
 
 ### From pieces to a transcript
 

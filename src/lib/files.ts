@@ -106,6 +106,18 @@ export async function deleteFile(file: Gio.File): Promise<void> {
         result => file.delete_finish(result)));
 }
 
+export async function deleteTree(file: Gio.File): Promise<void> {
+    const info = await ignoreMissing(fromAsync(
+        callback => file.query_info_async(Gio.FILE_ATTRIBUTE_STANDARD_TYPE,
+            Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, GLib.PRIORITY_DEFAULT, null, callback),
+        result => file.query_info_finish(result)));
+    if (info?.get_file_type() === Gio.FileType.DIRECTORY) {
+        for (const child of await filesIn(file))
+            await deleteTree(child);
+    }
+    await deleteFile(file);
+}
+
 // GJS takes a function where the type definitions ask for a closure.
 export async function moveOver(file: Gio.File, destination: Gio.File): Promise<void> {
     await fromAsync(
@@ -162,7 +174,7 @@ async function withDirectory<T>(file: Gio.File, operation: () => Promise<T>): Pr
 // a missing level asks for the one above it and the walk unwinds downwards.
 // Each level Murmur creates is its own, and the base directory specification
 // asks for 0700.
-async function makeDirectory(directory: Gio.File): Promise<void> {
+export async function makeDirectory(directory: Gio.File): Promise<void> {
     try {
         await fromAsync(
             callback => directory.make_directory_async(GLib.PRIORITY_DEFAULT, null, callback),

@@ -25,14 +25,18 @@ export class SetupNotices {
             notify({body: body ?? undefined, title});
             return;
         }
-        this.#engine.plan(this.#cancellable).then(
-            plan => notify({
-                actions: [{label: 'Download', run: () => void this.#download(then)}],
-                body: `${GLib.format_size(plan.bytes)} from ${plan.hosts.join(' and ')}`,
-                title,
-            }),
+        this.#engine.plan().then(
+            plan => {
+                if (this.#cancellable.is_cancelled())
+                    return;
+                notify({
+                    actions: [{label: 'Download', run: () => void this.#download(then)}],
+                    body: `${GLib.format_size(plan.bytes)} from ${plan.hosts.join(' and ')}`,
+                    title,
+                });
+            },
             error => {
-                if (!isCancelled(error))
+                if (!this.#cancellable.is_cancelled())
                     notify({body: errorMessage(error), title});
             });
     }

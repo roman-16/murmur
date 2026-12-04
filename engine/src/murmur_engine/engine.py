@@ -1,29 +1,13 @@
-import sys
-
-if sys.version_info < (3, 9):
-    print('{"error": "Needs Python 3.9 or later"}', flush=True)
-    sys.exit(1)
-
 import array
 import ctypes
-import errno
-import fcntl
-import hashlib
 import inspect
 import json
 import os
-import platform
 import queue
 import re
-import shutil
-import signal
+import sys
 import threading
-import time
-import urllib.error
-import urllib.parse
-import urllib.request
 import wave
-import zipfile
 
 CHUNK_BYTES = 1 << 20
 FAMILY_SLOTS = ('run', 'stream')
@@ -36,8 +20,6 @@ INTEGERS = {
 }
 LONGEST_STRETCH_MS = 30000
 PAUSE_MS = 1000
-PINS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'engine.json')
-PROGRESS_SECONDS = 0.25
 SAMPLE_RATE = 16000
 SPEAKER_PRESET = 'very_high_latency'
 
@@ -50,158 +32,7 @@ def say(**fields):
     print(json.dumps(fields), flush=True)
 
 
-def pins():
-    with open(PINS, encoding='utf-8') as file:
-        return json.load(file)
-
-
-def wanted(pinned):
-    machine = platform.machine()
-    files = [file for file in pinned['files'] if file.get('machine', machine) == machine]
-    if not any('machine' in file for file in files):
-        raise Refusal(f"The engine isn't made for {machine} computers")
-    return files
-
-
-def file_for(directory, purpose):
-    name = next(file['name'] for file in pins()['files'] if file['purpose'] == purpose)
-    return os.path.join(directory, 'files', name)
-
-
-def siblings(directory):
-    root = os.path.dirname(directory)
-    try:
-        names = os.listdir(root)
-    except FileNotFoundError:
-        return []
-    places = (os.path.join(root, name) for name in names)
-    return [place for place in places if place != directory and os.path.isdir(place)]
-
-
-def found(directory, file):
-    for place in [directory, *siblings(directory)]:
-        path = os.path.join(place, 'files', file['name'])
-        if os.path.isfile(path) and os.path.getsize(path) == file['size']:
-            return path
-    return None
-
-
-def ready(directory):
-    return os.path.exists(os.path.join(directory, 'ready'))
-
-
-def host_of(url):
-    return urllib.parse.urlparse(url).hostname
-
-
-def plan(request):
-    directory = request['engine']
-    if ready(directory):
-        return {'bytes': 0, 'hosts': []}
-    missing = [file for file in wanted(pins()) if found(directory, file) is None]
-    return {
-        'bytes': sum(file['size'] for file in missing),
-        'hosts': sorted({host_of(file['url']) for file in missing}),
-    }
-
-
-class Progress:
-    def __init__(self, total):
-        self.done = 0
-        self.shown = 0.0
-        self.total = total
-
-    def add(self, count):
-        self.done += count
-        now = time.monotonic()
-        if now - self.shown >= PROGRESS_SECONDS or self.done == self.total:
-            self.shown = now
-            say(progress={'done': self.done, 'total': self.total})
-
-
-def install(request):
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    directory = request['engine']
-    files = os.path.join(directory, 'files')
-    os.makedirs(files, mode=0o700, exist_ok=True)
-    with open(os.path.join(os.path.dirname(directory), 'install.lock'), 'w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        if ready(directory):
-            return {}
-        for name in os.listdir(files):
-            if name.endswith('.part'):
-                os.remove(os.path.join(files, name))
-        pinned = pins()
-        needed = wanted(pinned)
-        fetched = []
-        for file in needed:
-            source = found(directory, file)
-            target = os.path.join(files, file['name'])
-            if source is None:
-                fetched.append(file)
-            elif source != target:
-                os.replace(source, target)
-        progress = Progress(sum(file['size'] for file in fetched))
-        for file in fetched:
-            download(file, os.path.join(files, file['name']), progress)
-        unpack(directory, [file for file in needed if file['name'].endswith('.whl')])
-        with open(os.path.join(directory, 'ready'), 'w', encoding='utf-8') as marker:
-            marker.write(pinned['version'])
-        for sibling in siblings(directory):
-            shutil.rmtree(sibling, ignore_errors=True)
-    return {}
-
-
-def download(file, target, progress):
-    part = f'{target}.part'
-    host = host_of(file['url'])
-    digest = hashlib.sha256()
-    request = urllib.request.Request(file['url'], headers={'User-Agent': 'Murmur'})
-    complete = False
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response, open(part, 'wb') as out:
-            while True:
-                chunk = response.read(CHUNK_BYTES)
-                if not chunk:
-                    break
-                out.write(chunk)
-                digest.update(chunk)
-                progress.add(len(chunk))
-        complete = True
-    except urllib.error.HTTPError as error:
-        raise Refusal(f'{host} answered {error.code}') from error
-    except (urllib.error.URLError, ConnectionError, TimeoutError) as error:
-        raise Refusal(f"Couldn't reach {host}") from error
-    except OSError as error:
-        if error.errno == errno.ENOSPC:
-            raise Refusal("Couldn't save: the disk is full") from error
-        raise
-    finally:
-        if not complete and os.path.exists(part):
-            os.remove(part)
-    if digest.hexdigest() != file['sha256']:
-        os.remove(part)
-        raise Refusal(f'The download from {host} was damaged')
-    os.replace(part, target)
-
-
-def unpack(directory, wheels):
-    site = os.path.join(directory, 'site')
-    fresh = f'{site}.partial'
-    shutil.rmtree(fresh, ignore_errors=True)
-    for wheel in wheels:
-        with zipfile.ZipFile(os.path.join(directory, 'files', wheel['name'])) as archive:
-            archive.extractall(fresh)
-    shutil.rmtree(site, ignore_errors=True)
-    os.replace(fresh, site)
-    for wheel in wheels:
-        os.remove(os.path.join(directory, 'files', wheel['name']))
-
-
-def engine(directory):
-    site = os.path.join(directory, 'site')
-    if os.path.isdir(site):
-        sys.path.insert(0, site)
+def engine():
     try:
         import transcribe_cpp
     except Exception as error:
@@ -210,8 +41,8 @@ def engine(directory):
     return transcribe_cpp
 
 
-def status(request):
-    transcribe = engine(request['engine'])
+def status(_request):
+    transcribe = engine()
     graphics = next(
         (device for device in transcribe.backends() if device.device_type in GRAPHICS), None)
     return {
@@ -377,7 +208,7 @@ def check(transcribe, model, options):
 
 
 def describe(request):
-    transcribe = engine(request['engine'])
+    transcribe = engine()
     with load(transcribe, request['model']) as model:
         capabilities = model.capabilities
         options = Options(transcribe, model, request.get('settings', {}), request.get('terms', []))
@@ -397,7 +228,7 @@ def describe(request):
 
 
 def probe(request):
-    transcribe = engine(request['engine'])
+    transcribe = engine()
     with load(transcribe, request['model']) as model:
         check(transcribe, model, Options(
             transcribe, model, request.get('settings', {}), request.get('terms', [])))
@@ -445,16 +276,16 @@ class Microphone:
         return self.heard
 
 
-def speech_in(transcribe, directory, pcm, longest_ms):
-    with transcribe.Model(file_for(directory, 'speech'), backend='cpu') as model:
+def speech_in(transcribe, helpers, pcm, longest_ms):
+    with transcribe.Model(helpers['speech'], backend='cpu') as model:
         with transcribe.VadSession(model) as session:
             found_speech = session.run(pcm, max_speech_ms=longest_ms).segments
     return [(segment.start_sample, segment.end_sample) for segment in found_speech]
 
 
-def speaker_turns(transcribe, directory, pcm, backend='auto'):
+def speaker_turns(transcribe, helpers, pcm, backend='auto'):
     try:
-        with transcribe.Model(file_for(directory, 'speakers'), backend=backend) as model:
+        with transcribe.Model(helpers['speakers'], backend=backend) as model:
             options = transcribe.SortformerDiarizeOptions(preset=SPEAKER_PRESET)
             family = options if model.accepts(options) else None
             with transcribe.DiarizeSession(model) as session:
@@ -462,7 +293,7 @@ def speaker_turns(transcribe, directory, pcm, backend='auto'):
     except (transcribe.OutOfMemory, transcribe.BackendError):
         if backend == 'cpu':
             raise
-        return speaker_turns(transcribe, directory, pcm, 'cpu')
+        return speaker_turns(transcribe, helpers, pcm, 'cpu')
     per_ms = SAMPLE_RATE // 1000
     return sorted(
         (turn.t0_ms * per_ms, turn.t1_ms * per_ms, str(turn.speaker_id))
@@ -533,10 +364,10 @@ def result_of(transcribe, session, pcm, options, timestamps):
         return error.partial_result
 
 
-def recorded(transcribe, directory, model, options, pcm, speakers):
+def recorded(transcribe, helpers, model, options, pcm, speakers):
     longest = min(LONGEST_STRETCH_MS, model.capabilities.max_audio_ms or LONGEST_STRETCH_MS)
-    stretches = speech_in(transcribe, directory, pcm, longest)
-    turns = speaker_turns(transcribe, directory, pcm) if speakers and stretches else []
+    stretches = speech_in(transcribe, helpers, pcm, longest)
+    turns = speaker_turns(transcribe, helpers, pcm) if speakers and stretches else []
     timestamps = timestamps_for(model)
     words = []
     with model.session() as session:
@@ -560,8 +391,8 @@ def read_wave(path):
 
 
 def recording(request):
-    directory = request['engine']
-    transcribe = engine(directory)
+    helpers = request['helpers']
+    transcribe = engine()
     pcm = read_wave(request['audio'])
     settings = request.get('settings', {})
     terms = request.get('terms', [])
@@ -569,14 +400,14 @@ def recording(request):
     try:
         try:
             options = Options(transcribe, model, settings, terms)
-            words = recorded(transcribe, directory, model, options, pcm, request.get('speakers', False))
+            words = recorded(transcribe, helpers, model, options, pcm, request.get('speakers', False))
         except (transcribe.OutOfMemory, transcribe.BackendError):
             if on_processor(model):
                 raise
             model.close()
             model = load(transcribe, request['model'], 'cpu')
             options = Options(transcribe, model, settings, terms)
-            words = recorded(transcribe, directory, model, options, pcm, request.get('speakers', False))
+            words = recorded(transcribe, helpers, model, options, pcm, request.get('speakers', False))
     finally:
         model.close()
     return {'words': words}
@@ -598,13 +429,13 @@ def streamed(model, options, microphone):
         return stream.text().display.strip()
 
 
-def whole(transcribe, directory, model, options, pcm):
+def whole(transcribe, helpers, model, options, pcm):
     if not pcm:
         return ''
     stretches = [(0, len(pcm))]
     longest = model.capabilities.max_audio_ms
     if longest and len(pcm) * 1000 // SAMPLE_RATE > longest:
-        stretches = speech_in(transcribe, directory, pcm, longest)
+        stretches = speech_in(transcribe, helpers, pcm, longest)
     with model.session() as session:
         texts = [result_of(transcribe, session, pcm[start:end], options, 'none').text.strip()
                  for start, end in stretches]
@@ -613,8 +444,8 @@ def whole(transcribe, directory, model, options, pcm):
 
 def dictation(request):
     microphone = Microphone()
-    directory = request['engine']
-    transcribe = engine(directory)
+    helpers = request['helpers']
+    transcribe = engine()
     settings = request.get('settings', {})
     terms = request.get('terms', [])
     model = load(transcribe, request['model'])
@@ -624,14 +455,14 @@ def dictation(request):
             if options.streams:
                 text = streamed(model, options, microphone)
             else:
-                text = whole(transcribe, directory, model, options, microphone.everything())
+                text = whole(transcribe, helpers, model, options, microphone.everything())
         except (transcribe.OutOfMemory, transcribe.BackendError):
             if on_processor(model):
                 raise
             model.close()
             model = load(transcribe, request['model'], 'cpu')
             options = Options(transcribe, model, settings, terms)
-            text = whole(transcribe, directory, model, options, microphone.everything())
+            text = whole(transcribe, helpers, model, options, microphone.everything())
     finally:
         model.close()
     return {'text': text}
@@ -643,8 +474,6 @@ def transcribe_audio(request):
 
 COMMANDS = {
     'describe': describe,
-    'install': install,
-    'plan': plan,
     'probe': probe,
     'status': status,
     'transcribe': transcribe_audio,
@@ -668,7 +497,3 @@ def main():
         return 1
     say(result=result)
     return 0
-
-
-if __name__ == '__main__':
-    sys.exit(main())

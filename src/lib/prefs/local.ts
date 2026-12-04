@@ -10,6 +10,7 @@ import {errorMessage, isCancelled} from '../errors.js';
 import {exists} from '../files.js';
 import {Key, readModelSettings, readTerms, writeModelSetting} from '../settings.js';
 import type {Engine, EngineState} from '../transcription/engine.js';
+import type {Offer} from '../transcription/engine-files.js';
 import type {
     ModelDescription,
     ModelSetting,
@@ -137,16 +138,19 @@ class LocalGroup {
             this.#engineRow.subtitle = _('Needs Python 3.9 or later, which isn\'t installed');
             return;
         }
-        const [plan, version] = await Promise.all(
-            [this.#engine.plan(this.#closing), this.#engine.version()]);
+        const plan = await this.#engine.plan();
         if (generation !== this.#engineGeneration)
             return;
-        const size = GLib.format_size(plan.bytes);
-        this.#engineRow.subtitle = failure ?? (state.kind === 'outdated'
-            ? _('transcribe.cpp %s replaces the one installed, %s')
-            : _('transcribe.cpp %s and two helper models, %s'))
-            .replace('%s', version)
-            .replace('%s', size);
+        const modules = modulesOf(plan.offer);
+        let offer = _('%s, %s');
+        if (state.kind === 'outdated') {
+            offer = modules.length === 1
+                ? _('%s replaces the one installed, %s')
+                : _('%s replace the ones installed, %s');
+        }
+        this.#engineRow.subtitle = failure ?? offer
+            .replace('%s', listOf(modules))
+            .replace('%s', GLib.format_size(plan.bytes));
         this.#engineButton.label = _('Download');
         this.#engineButton.visible = true;
     }
@@ -344,6 +348,23 @@ class LocalGroup {
     #toast(title: string): void {
         this.#window.add_toast(new Adw.Toast({title, use_markup: false}));
     }
+}
+
+function modulesOf({engine, helpers, transcribe}: Offer): string[] {
+    const modules = [
+        engine ? _('murmur-engine %s').replace('%s', engine) : null,
+        transcribe ? _('transcribe.cpp %s').replace('%s', transcribe) : null,
+        helpers > 1 ? _('two helper models') : null,
+        helpers === 1 ? _('a helper model') : null,
+    ];
+    return modules.filter(module => module !== null);
+}
+
+function listOf(items: string[]): string {
+    const last = items.at(-1) ?? '';
+    if (items.length < 2)
+        return last;
+    return _('%s and %s').replace('%s', items.slice(0, -1).join(', ')).replace('%s', last);
 }
 
 function summaryOf(description: ModelDescription): string {

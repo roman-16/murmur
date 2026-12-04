@@ -6,7 +6,7 @@ Murmur transcribes in the cloud, or on your own computer with **This computer**.
 
 **With a cloud service: your voice, while you dictate, everything your computer plays while you record, and any audio file you choose to transcribe.** Audio goes over an encrypted connection to the service you chose, along with your API key in a request header and the **Names and terms** you listed. Your own name, which a transcript gives your lines, is added on your machine and never sent. That is the only network connection Murmur makes.
 
-**With This computer: nothing.** The audio goes to an engine process on your own computer, through a pipe, and the words come back the same way. The only connections are the engine's one-time download, after you press **Download**: transcribe.cpp from `files.pythonhosted.org`, PyPI's file host, and its two helper models from `huggingface.co`, each checked against the checksum Murmur carries for it. The model file you choose is yours; Murmur fetches none.
+**With This computer: nothing.** The audio goes to an engine process on your own computer, through a pipe, and the words come back the same way. The only connections are the engine's one-time download, after you press **Download**: Murmur's engine `murmur-engine` and transcribe.cpp from `files.pythonhosted.org`, PyPI's file host, and two helper models from `huggingface.co`, each checked against the checksum Murmur carries for it. The model file you choose is yours; Murmur fetches none.
 
 | Service | Host | Key travels as | A dictation is sent | A recording or a file is sent |
 | --- | --- | --- | --- | --- |
