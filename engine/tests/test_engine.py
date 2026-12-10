@@ -2,6 +2,7 @@ import ctypes
 import json
 import os
 import tempfile
+import types
 import unittest
 import wave
 from unittest import mock
@@ -9,6 +10,18 @@ from unittest import mock
 from murmur_engine import engine
 
 SECOND = engine.SAMPLE_RATE
+
+ENGINE = types.SimpleNamespace(
+    FamilyExtension=type('FamilyExtension', (), {}), TranscribeError=Exception)
+
+
+class Model:
+    def __init__(self, *features):
+        self.capabilities = types.SimpleNamespace(languages=('en',), supports_streaming=False)
+        self.features = features
+
+    def supports(self, feature):
+        return feature in self.features
 
 
 class AudioTest(unittest.TestCase):
@@ -96,6 +109,26 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(engine.kind_of(ctypes.c_int32), 'integer')
         self.assertEqual(engine.kind_of(ctypes.c_char_p), 'text')
         self.assertIsNone(engine.kind_of(ctypes.POINTER(ctypes.c_int32)))
+
+    def test_a_model_that_can_leave_out_fillers_offers_the_transcript_style(self):
+        described = engine.settings_of(ENGINE, Model('transcript_style'))
+        self.assertEqual(described, [engine.setting(
+            'transcript_style', 'choice', '', choices=['clean', 'verbatim'])])
+
+    def test_a_chosen_transcript_style_reaches_every_run(self):
+        options = engine.Options(ENGINE, Model('transcript_style'), {'transcript_style': 'clean'}, [])
+        self.assertEqual(options.run, {'transcript_style': 'clean'})
+        self.assertEqual(options.stream, {'transcript_style': 'clean'})
+
+    def test_a_model_without_the_transcript_style_neither_offers_nor_takes_it(self):
+        model = Model()
+        self.assertEqual(engine.settings_of(ENGINE, model), [])
+        options = engine.Options(ENGINE, model, {'transcript_style': 'clean'}, [])
+        self.assertEqual(options.run, {})
+
+    def test_a_transcript_style_the_engine_does_not_know_is_left_out(self):
+        options = engine.Options(ENGINE, Model('transcript_style'), {'transcript_style': 'Clean'}, [])
+        self.assertEqual(options.run, {})
 
     def test_a_refusal_keeps_only_what_went_wrong(self):
         error = RuntimeError('transcribe_stream_begin: invalid argument (status 1)')

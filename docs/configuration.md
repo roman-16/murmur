@@ -76,7 +76,7 @@ What each one costs is on its page at [openrouter.ai](https://openrouter.ai/mode
 
 The service that transcribes on your own computer. It runs an engine, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), and a speech model you choose, and nothing you say leaves the machine.
 
-**Engine** says which engine is installed and what it runs on: `transcribe.cpp 0.5.0, on the NVIDIA GeForce RTX 4070 SUPER`, or `on the processor` without a graphics card it can use. The engine is not part of the extension, which extensions.gnome.org forbids, so the row offers **Download** the first time and names what it installs: `murmur-engine 1.0.0, transcribe.cpp 0.5.0 and two helper models, 163.2 MB`, from PyPI and Hugging Face, once, into `~/.local/share/murmur@roman-16.github.io/engine/`. After an update of Murmur that needs a newer one, it offers what changed: `murmur-engine 1.0.1 replaces the one installed, 7.8 kB`. Closing the preferences stops a download, and **Download** starts it again. It needs Python 3.9 or later, which the row asks for when it is missing. Installed with Nix, the engine comes with the package and there is nothing to download.
+**Engine** says which engine is installed and what it runs on: `transcribe.cpp 0.6.0, on the NVIDIA GeForce RTX 4070 SUPER`, or `on the processor` without a graphics card it can use. The engine is not part of the extension, which extensions.gnome.org forbids, so the row offers **Download** the first time and names what it installs: `murmur-engine 1.1.0, transcribe.cpp 0.6.0 and two helper models, 163.5 MB`, from PyPI and Hugging Face, once, into `~/.local/share/murmur@roman-16.github.io/engine/`. After an update of Murmur that needs a newer one, it offers what changed: `murmur-engine 1.1.0 and transcribe.cpp 0.6.0 replace the ones installed, 22.9 MB`. Closing the preferences stops a download, and **Download** starts it again. It needs Python 3.9 or later, which the row asks for when it is missing. Installed with Nix, the engine comes with the package and there is nothing to download.
 
 With the engine come two small models of its own, which Murmur uses on every recording whatever model you choose: one that finds where speech is, so every model's lines are timed, and one that tells the voices on a call apart.
 
@@ -88,6 +88,7 @@ Below it are the model's own settings: exactly the ones the engine says this mod
 - **Words as you speak**, for a model that streams: the panel shows the words while you talk, as with Grok. Off, the model hears the whole dictation when you stop.
 - **Wait for settled words**, under it: the panel shows a word only once the model has stopped revising it, so the text is steadier and a little later.
 - **Punctuation** and **Numbers as digits**, for a model that can turn either off or on.
+- **Fillers and repeats**, for a model that can leave them out: **Leave out** drops um, uh, words said twice and false starts, and **Keep** writes them as said.
 - **Model settings**: the settings of the model's family, by the engine's own names - a lookahead in milliseconds for one, a temperature for another. Each says **Automatic** until you change it, and the undo button sets it back. A setting marked *Only while words appear as you speak* changes nothing in a recording.
 
 A value is tried on the model when you set it, and one the model refuses is not kept: the row says what the engine said, `The model refused it: invalid argument`.
@@ -279,7 +280,7 @@ gsettings set org.gnome.shell.extensions.murmur typing-speed 500
 | Key | Type | Default | Range |
 | --- | --- | --- | --- |
 | `local-model` | string | empty | The full path of a speech model the engine runs |
-| `local-model-settings` | dictionary | empty | For each model file's full path, the settings changed from the engine's own: `language`, `live`, `settle`, `pnc`, `itn`, or the family's own as `ParakeetBufferedStreamOptions.right_ms` |
+| `local-model-settings` | dictionary | empty | For each model file's full path, the settings changed from the engine's own: `language`, `live`, `settle`, `pnc`, `itn`, `transcript_style` (`clean` or `verbatim`), or the family's own as `ParakeetBufferedStreamOptions.right_ms` |
 | `max-dictation-seconds` | integer | 600 | 15 to 86400, and to 600 in the preferences while Mistral, OpenRouter or This computer is selected |
 | `mistral-api-key` | string | empty | |
 | `names-and-terms` | string list | empty | |

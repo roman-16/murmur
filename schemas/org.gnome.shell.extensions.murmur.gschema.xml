@@ -26,7 +26,7 @@
     <key name="local-model-settings" type="a{sa{sv}}">
       <default>{}</default>
       <summary>Model settings</summary>
-      <description>The settings changed from the engine's own, for each model file by its full path. A name is either one of the engine's, language, live, settle, pnc or itn, or a family's own, as the class the engine names it by and the field: ParakeetBufferedStreamOptions.right_ms. A setting the model no longer takes is ignored.</description>
+      <description>The settings changed from the engine's own, for each model file by its full path. A name is either one of the engine's, language, live, settle, pnc, itn or transcript_style, or a family's own, as the class the engine names it by and the field: ParakeetBufferedStreamOptions.right_ms. A setting the model no longer takes is ignored.</description>
     </key>
     <key name="max-dictation-seconds" type="i">
       <default>600</default>

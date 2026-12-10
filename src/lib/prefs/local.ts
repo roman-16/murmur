@@ -397,6 +397,8 @@ function titleOf(name: string): string {
             return _('Punctuation');
         case 'settle':
             return _('Wait for settled words');
+        case 'transcript_style':
+            return _('Fillers and repeats');
     }
     const field = (name.split('.').at(-1) ?? name).replaceAll('_', ' ');
     return field.charAt(0).toUpperCase() + field.slice(1);
@@ -466,10 +468,16 @@ function choiceRow(setting: Setting): Adw.ComboRow {
 function choiceLabel(name: string, choice: string): string {
     if (name === 'language')
         return languageName(choice);
-    if (choice === 'on')
-        return _('On');
-    if (choice === 'off')
-        return _('Off');
+    switch (choice) {
+        case 'clean':
+            return _('Leave out');
+        case 'off':
+            return _('Off');
+        case 'on':
+            return _('On');
+        case 'verbatim':
+            return _('Keep');
+    }
     return choice;
 }
 

@@ -22,6 +22,11 @@ LONGEST_STRETCH_MS = 30000
 PAUSE_MS = 1000
 SAMPLE_RATE = 16000
 SPEAKER_PRESET = 'very_high_latency'
+TEXT_CONTROLS = (
+    ('pnc', ('on', 'off')),
+    ('itn', ('on', 'off')),
+    ('transcript_style', ('clean', 'verbatim')),
+)
 
 
 class Refusal(Exception):
@@ -145,9 +150,9 @@ def settings_of(transcribe, model):
     if capabilities.supports_streaming:
         described.append(setting('live', 'switch', True))
         described.append(setting('settle', 'switch', False, live=True))
-    for name in ('pnc', 'itn'):
+    for name, choices in TEXT_CONTROLS:
         if model.supports(name):
-            described.append(setting(name, 'choice', '', choices=['on', 'off']))
+            described.append(setting(name, 'choice', '', choices=list(choices)))
     for family in families(transcribe, model):
         for name, kind, default in fields_of(family):
             described.append(
@@ -171,8 +176,8 @@ class Options:
         language = settings.get('language')
         if isinstance(language, str) and language:
             shared['language'] = language
-        for name in ('pnc', 'itn'):
-            if settings.get(name) in ('on', 'off') and model.supports(name):
+        for name, choices in TEXT_CONTROLS:
+            if settings.get(name) in choices and model.supports(name):
                 shared[name] = settings[name]
         if terms and model.supports('vocabulary'):
             shared['vocabulary'] = list(terms)

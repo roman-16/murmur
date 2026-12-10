@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Adding a version section here is what publishes a release, so this file is the one place a version is decided: see [Releasing](CONTRIBUTING.md#releasing). Versions that shipped before this file existed are on the [releases page](https://github.com/roman-16/murmur/releases).
 
+## [2.6.0] - 2026-12-10
+
+### Added
+
+- **Fillers and repeats** under **This computer**, for a model that can leave them out, such as Cohere Transcribe 2: **Leave out** drops um, uh, words said twice and false starts, and **Keep** writes them as said. The `transcript_style` setting in `local-model-settings` holds it, `clean` or `verbatim`.
+
+### Changed
+
+- This computer's engine is transcribe.cpp 0.6.0, which runs Cohere Transcribe 2. Outside Nix, **Download** on the **Engine** row, or on the notification at the shortcut, fetches 23 MB once.
+- Installed with Nix, Murmur is the latest release, never unreleased work on `main`.
+
 ## [2.5.0] - 2026-12-04
 
 ### Changed
