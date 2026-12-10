@@ -1,0 +1,54 @@
+{
+  "files": [
+    {
+      "name": "diar_streaming_sortformer_4spk-v2.1-Q8_0.gguf",
+      "purpose": "speakers",
+      "sha256": "a5dacdc650790266c7a362e54e6bf51952015487edaa606c4e11632bc32442a9",
+      "size": 139310336,
+      "url": "https://huggingface.co/handy-computer/diar_streaming_sortformer_4spk-v2.1-gguf/resolve/60ebab3ef7cae9869be0abcde13360347e96ba03/diar_streaming_sortformer_4spk-v2.1-Q8_0.gguf"
+    },
+    {
+      "name": "murmur_engine-1.0.0-py3-none-any.whl",
+      "purpose": "engine",
+      "sha256": "feae1d503783428e4f7a0ac0c99c3bcf11ca8150db0c5bc9cfb36f0f595b82e0",
+      "size": 7799,
+      "url": "https://files.pythonhosted.org/packages/py3/m/murmur-engine/murmur_engine-1.0.0-py3-none-any.whl",
+      "version": "1.0.0"
+    },
+    {
+      "name": "silero-vad-v6.2-F32.gguf",
+      "purpose": "speech",
+      "sha256": "0d871a800c420fdd5d1b17a3aea4296d1c39608f0ff4a9295eb76457eb1c88e6",
+      "size": 1241056,
+      "url": "https://huggingface.co/handy-computer/silero-vad-v6.2-gguf/resolve/a9b2d61c20ae4ddf3644edb34969e8185a485448/silero-vad-v6.2-F32.gguf"
+    },
+    {
+      "machine": "aarch64",
+      "name": "transcribe_cpp_native-0.5.0-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+      "purpose": "transcribe",
+      "sha256": "42e29f16a2ec694b9c1eb044ef667ce46cfe71b86f65d51586bffb32c47bde89",
+      "size": 18277475,
+      "url": "https://files.pythonhosted.org/packages/fa/24/539211705c795aa46e1121837ecd24091f93b4517ed450ca48c40862116f/transcribe_cpp_native-0.5.0-py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+      "version": "0.5.0"
+    },
+    {
+      "machine": "x86_64",
+      "name": "transcribe_cpp_native-0.5.0-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "purpose": "transcribe",
+      "sha256": "da43534422531004aaadb3c10e660650f45d3fdaf24b6e7b13414d1991dce73c",
+      "size": 22627495,
+      "url": "https://files.pythonhosted.org/packages/ef/24/a8925a4b37091923393b6daf56c26ba82dfadcd211a69336cccd3157b3d8/transcribe_cpp_native-0.5.0-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "version": "0.5.0"
+    },
+    {
+      "name": "transcribe_cpp-0.5.0-py3-none-any.whl",
+      "purpose": "transcribe",
+      "sha256": "79da9443957c07089a8e6c47306705e2e250b07e470448db588413faeadee33a",
+      "size": 50597,
+      "url": "https://files.pythonhosted.org/packages/1b/5d/5b5a093f8b03118182b06cc7fd6cefebefae9ed23e91ace6f197e9629432/transcribe_cpp-0.5.0-py3-none-any.whl",
+      "version": "0.5.0"
+    }
+  ],
+  "sha256": "40a1a7ea8dca3dbbc907c6afe09da0b9a8e56d5f7bdcff8e4cab9f2ea8f28b8f",
+  "version": "2.5.0"
+}

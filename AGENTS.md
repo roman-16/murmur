@@ -10,7 +10,7 @@ Push-to-talk dictation for GNOME on Wayland: TypeScript in `src/`, compiled to p
 | anything under `src/`, or `metadata.json` | `just review` | Shexli, the checker extensions.gnome.org prints above every review, on the built extension. It fails on any notice but the ones `scripts/review.ts` expects |
 | anything under `src/lib/shell/` | `just test-shell` | The panel, built inside a throwaway headless GNOME Shell and clicked with a real pointer. Takes about half a minute and touches nothing in the session |
 | `CHANGELOG.md`, `src/lib/transcript.ts`, `src/lib/context-log.ts`, `src/lib/transcription/engine-files.ts`, `src/lib/transcription/engine-protocol.ts`, or anything under `engine/` or `scripts/` | `just test` | The parser that decides what gets published, over its rules and the repository's own changelog, how a recording's pieces become a transcript, how what was around it is kept and written, what of the engine is left to download, and how the engine's speech, voices and answers become what Murmur reads |
-| the packaging, `engine/`, `src/lib/transcription/engine.json`, or the files the extension ships | `nix build` | The extension builds from the flake, with the engine built from `engine/` on the files `engine.json` pins, and installs the layout GNOME Shell loads |
+| `flake.nix`, `flake.release.json` or `flake.lock` | `nix build` | The release `flake.release.json` names installs on the locked nixpkgs in the layout GNOME Shell loads, and its engine answers through the store's Python and libraries |
 
 Fix every finding before the work counts as done.
 
@@ -33,7 +33,11 @@ Every release is uploaded to extensions.gnome.org, where a reviewer reads the bu
 
 Murmur has no code for any particular speech model. What a model can do and which settings it takes come from the engine at run time, so a model family the engine learns works without a change here; a branch on a model's name or family undoes that. The speech finder and the speaker model in `engine.json` are Murmur's own tools, pinned with the engine, and are the exception.
 
-Every change under `engine/` raises the version in `engine/pyproject.toml`: a release publishes that version to PyPI, and the zip pins its wheel by checksum.
+Every change under `engine/` raises the version in `engine/pyproject.toml`: a release publishes that version to PyPI, and the zip pins its wheel by checksum. A wheel names the uv that built it, so `engine_uv` in the justfile pins the uv that builds the engine to the one behind the version PyPI holds, and moving that pin raises the engine's version too.
+
+## The flake
+
+The flake installs the release `flake.release.json` names, its zip and the engine files that zip pins, and never builds the tree it sits in, so `nix build` sees a change to `src/` or `engine/` only once it is released. The Release workflow's `flake` job points that file at GitHub's latest release on every run, not only on one that publishes, so a missed update catches up with the next green Check on `main`.
 
 ## Recordings
 
@@ -68,5 +72,5 @@ A push is not done until its runs are. After every `git push`, watch the runs on
 
 - `gh run list --commit <sha>` lists them and `gh run watch <id> --exit-status` follows one. Both only read, so neither needs approval.
 - On `main`, **Release** starts only once **Check** has completed, so it is not in the list right after the push: watch Check, then find the Release run that follows it and watch that too.
-- When the push carries a version section, that Release run is the release. Confirm the tag, the GitHub release, and the `extensions-website` job, which is the upload to extensions.gnome.org.
+- When the push carries a version section, that Release run is the release. Confirm the tag, the GitHub release, the `extensions-website` job, which is the upload to extensions.gnome.org, and the `flake` job's commit to `main`, which leaves the local `main` one commit behind.
 - Report a failed run with its failing step's log, `gh run view <id> --log-failed`, and never re-run one without approval. When `extensions-website` alone failed, re-running that one job is the fix: re-running the whole workflow finds the release published and does nothing.

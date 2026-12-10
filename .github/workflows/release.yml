@@ -44,13 +44,13 @@ jobs:
       version: ${{ steps.decide.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Decide what to release
         id: decide
@@ -110,19 +110,19 @@ jobs:
       id-token: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ needs.resolve.outputs.sha }}
 
       - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Set up just
-        uses: extractions/setup-just@v4
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -134,7 +134,7 @@ jobs:
       # have, so the packing happens in the action's own image.
       - name: Pack the extension
         id: pack
-        uses: murar8/gnome-extensions-action@0.1.1
+        uses: murar8/gnome-extensions-action@1e6014212e6f79c8c6cdd6193025a158273b3293 # 0.1.1
         with:
           source-dir: dist
           schema: schemas/org.gnome.shell.extensions.murmur.gschema.xml
@@ -154,11 +154,11 @@ jobs:
 
       - name: Build murmur-engine's source distribution
         if: steps.engine.outputs.state == 'unpublished'
-        run: UV_PYTHON_PREFERENCE=only-system uv build --sdist --out-dir engine/dist engine
+        run: UV_PYTHON_PREFERENCE=only-system uvx "uv@$(just --evaluate engine_uv)" build --sdist --out-dir engine/dist engine
 
       - name: Publish murmur-engine ${{ steps.engine.outputs.version }} to PyPI
         if: steps.engine.outputs.state == 'unpublished'
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: engine/dist/
 
@@ -197,7 +197,7 @@ jobs:
           cat "$notes"
 
       - name: Create the GitHub release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ needs.resolve.outputs.tag }}
           name: ${{ needs.resolve.outputs.tag }}
@@ -214,18 +214,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve.outputs.sha }}
 
       - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Set up just
-        uses: extractions/setup-just@v4
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -234,7 +234,7 @@ jobs:
         run: just build
 
       - name: Pack and upload to extensions.gnome.org
-        uses: murar8/gnome-extensions-action@0.1.1
+        uses: murar8/gnome-extensions-action@1e6014212e6f79c8c6cdd6193025a158273b3293 # 0.1.1
         with:
           source-dir: dist
           schema: schemas/org.gnome.shell.extensions.murmur.gschema.xml
@@ -245,3 +245,79 @@ jobs:
           accept-tos: true
           username: ${{ secrets.GNOME_EXTENSIONS_USERNAME }}
           password: ${{ secrets.GNOME_EXTENSIONS_PASSWORD }}
+
+  # The flake installs the release flake.release.json names, so this job points
+  # that file at GitHub's latest release on every run, not only on one that
+  # publishes: an update that failed catches up with the next green Check. Its
+  # push uses this workflow's own token, which starts no workflow, so the commit
+  # runs no Check and releases nothing.
+  flake:
+    needs: [resolve, release]
+    if: >-
+      !cancelled() &&
+      needs.resolve.result == 'success' &&
+      needs.release.result != 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Point the flake at the latest release
+        id: latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName')
+          version="${tag#v}"
+          zip="$(jq --raw-output '.uuid' metadata.json).shell-extension.zip"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$zip" --dir "$RUNNER_TEMP"
+          unzip -p "$RUNNER_TEMP/$zip" lib/transcription/engine.json > "$RUNNER_TEMP/engine.json"
+          sha256=$(sha256sum "$RUNNER_TEMP/$zip")
+          jq --null-input --sort-keys --arg sha256 "${sha256%% *}" --arg version "$version" \
+            'input | {files, sha256: $sha256, version: $version}' \
+            "$RUNNER_TEMP/engine.json" > "$RUNNER_TEMP/flake.release.json"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if cmp --silent "$RUNNER_TEMP/flake.release.json" flake.release.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The flake already installs $version." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            cp "$RUNNER_TEMP/flake.release.json" flake.release.json
+          fi
+
+      - name: Set up Nix
+        if: steps.latest.outputs.changed == 'true'
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+
+      - name: Build the flake
+        if: steps.latest.outputs.changed == 'true'
+        run: nix build --no-link --print-build-logs
+
+      - name: Commit and push
+        if: steps.latest.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.latest.outputs.version }}
+        run: |
+          git config user.name "Roman"
+          git config user.email "roman@lerchster.dev"
+          for attempt in 1 2 3 4; do
+            git fetch --quiet origin main
+            git reset --quiet --hard FETCH_HEAD
+            cp "$RUNNER_TEMP/flake.release.json" flake.release.json
+            if git diff --quiet -- flake.release.json; then
+              echo "main already points the flake at $VERSION." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            git commit --quiet --message "build: point the flake at $VERSION" -- flake.release.json
+            if git push --quiet origin HEAD:main; then
+              echo "The flake installs $VERSION." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Push $attempt of 4 was rejected; main moved."
+          done
+          echo "::error::main moved under each of 4 pushes; the next green Check on main points the flake at $VERSION"
+          exit 1

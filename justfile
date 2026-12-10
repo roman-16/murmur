@@ -3,6 +3,7 @@ root := justfile_directory()
 dist := root / "dist"
 ext_dir := env_var_or_default("XDG_DATA_HOME", env_var("HOME") / ".local/share") / "gnome-shell/extensions" / uuid
 
+engine_uv := "0.13.12"
 oxlint := "bun " + root / "node_modules/oxlint/bin/oxlint"
 shexli := "9158aa69b69da506d6ae8189314e802f4176adfb"
 tsc := "bun " + root / "node_modules/typescript/bin/tsc"
@@ -29,7 +30,7 @@ build: deps engine-wheel
 [private]
 engine-wheel:
     rm --recursive --force '{{root}}/engine/dist'
-    UV_PYTHON_PREFERENCE=only-system uv build --quiet --wheel --out-dir '{{root}}/engine/dist' '{{root}}/engine'
+    UV_PYTHON_PREFERENCE=only-system uvx 'uv@{{engine_uv}}' build --quiet --wheel --out-dir '{{root}}/engine/dist' '{{root}}/engine'
 
 # Type-check without emitting
 check: deps

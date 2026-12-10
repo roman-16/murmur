@@ -31,7 +31,7 @@ Murmur's [listing](https://extensions.gnome.org/extension/10343/murmur/) is awai
 
 ## With Nix
 
-The repository is a flake, so a Home Manager or NixOS configuration installs Murmur declaratively and pins it like everything else:
+The repository is a flake that installs the latest release, so a Home Manager or NixOS configuration installs Murmur declaratively and pins it like everything else:
 
 ```nix
 inputs.murmur.url = "github:roman-16/murmur";
