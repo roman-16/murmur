@@ -21,6 +21,7 @@ INTEGERS = {
 LONGEST_STRETCH_MS = 30000
 PAUSE_MS = 1000
 SAMPLE_RATE = 16000
+SPEAKER_FRAME_MS = 80
 SPEAKER_PRESET = 'very_high_latency'
 TEXT_CONTROLS = (
     ('pnc', ('on', 'off')),
@@ -318,10 +319,19 @@ def speaker_at(start, end, turns):
     return nearest[2]
 
 
+def cuts_in(start, end, turns):
+    frame = SPEAKER_FRAME_MS * SAMPLE_RATE // 1000
+    cuts = [start]
+    for edge in sorted(edge for turn in turns for edge in turn[:2] if edge <= end - frame):
+        if edge - cuts[-1] >= frame:
+            cuts.append(edge)
+    return [*cuts, end]
+
+
 def spans_of(stretches, turns, longest):
     pieces = []
     for start, end in stretches:
-        cuts = sorted({start, end, *(edge for turn in turns for edge in turn[:2] if start < edge < end)})
+        cuts = cuts_in(start, end, turns)
         pieces.extend((first, last, speaker_at(first, last, turns))
                       for first, last in zip(cuts, cuts[1:]))
     pause = PAUSE_MS * SAMPLE_RATE // 1000

@@ -82,6 +82,16 @@ class SpansTest(unittest.TestCase):
         self.assertEqual(engine.spans_of([(0, 4 * SECOND)], turns, 30 * SECOND),
                          [(0, 2 * SECOND, '1'), (2 * SECOND, 4 * SECOND, '2')])
 
+    def test_a_voice_change_within_a_frame_of_the_end_leaves_the_stretch_whole(self):
+        turns = [(0, 4 * SECOND - 224, '1'), (4 * SECOND - 224, 5 * SECOND, '2')]
+        self.assertEqual(engine.spans_of([(0, 4 * SECOND)], turns, 30 * SECOND),
+                         [(0, 4 * SECOND, '1')])
+
+    def test_voice_changes_within_a_frame_of_each_other_cut_once(self):
+        turns = [(0, 2 * SECOND, '1'), (2 * SECOND + 224, 4 * SECOND, '2')]
+        self.assertEqual(engine.spans_of([(0, 4 * SECOND)], turns, 30 * SECOND),
+                         [(0, 2 * SECOND, '1'), (2 * SECOND, 4 * SECOND, '2')])
+
 
 class WordsTest(unittest.TestCase):
     def test_timed_words_land_where_their_span_starts(self):
