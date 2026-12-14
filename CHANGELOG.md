@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Adding a version section here is what publishes a release, so this file is the one place a version is decided: see [Releasing](CONTRIBUTING.md#releasing). Versions that shipped before this file existed are on the [releases page](https://github.com/roman-16/murmur/releases).
 
+## [2.6.2] - 2026-12-14
+
+### Changed
+
+- This computer's engine is rebuilt as `murmur-engine` 1.1.2 and transcribes as before. Outside Nix, **Download** on the **Engine** row, or on the notification at the shortcut, fetches 8 KB once.
+
 ## [2.6.1] - 2026-12-11
 
 ### Fixed
