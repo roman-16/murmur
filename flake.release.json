@@ -8,12 +8,12 @@
       "url": "https://huggingface.co/handy-computer/diar_streaming_sortformer_4spk-v2.1-gguf/resolve/60ebab3ef7cae9869be0abcde13360347e96ba03/diar_streaming_sortformer_4spk-v2.1-Q8_0.gguf"
     },
     {
-      "name": "murmur_engine-1.1.1-py3-none-any.whl",
+      "name": "murmur_engine-1.1.2-py3-none-any.whl",
       "purpose": "engine",
-      "sha256": "00660dd017ddc40aebbf526923032b30e6104aad1fe9e38d14425df5536690a0",
-      "size": 7921,
-      "url": "https://files.pythonhosted.org/packages/py3/m/murmur-engine/murmur_engine-1.1.1-py3-none-any.whl",
-      "version": "1.1.1"
+      "sha256": "0dcc785eac9ce7cdf3aa12fe2935b2ca752ed899542adcb113288221284483d8",
+      "size": 7919,
+      "url": "https://files.pythonhosted.org/packages/py3/m/murmur-engine/murmur_engine-1.1.2-py3-none-any.whl",
+      "version": "1.1.2"
     },
     {
       "name": "silero-vad-v6.2-F32.gguf",
@@ -49,6 +49,6 @@
       "version": "0.6.0"
     }
   ],
-  "sha256": "af4d7826b099833393e7307bbfa840852b330e10cb77c5366618288596a72664",
-  "version": "2.6.1"
+  "sha256": "40a778d5d448c344107b8df21cafcc3023ac4b3e8c470cf94b3a922b0346014e",
+  "version": "2.6.2"
 }
