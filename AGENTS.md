@@ -55,6 +55,8 @@ The flake installs the release `flake.release.json` names, its zip and the engin
 
 With nobody logged in at the desktop PipeWire has no microphone, a headless run brings a silent stand-in, and the take's level stays flat where a take made at the desktop moves. Say which kind of take came back, so the user can decide whether it replaces the one in the README.
 
+`assets/social.svg`, the card a link to the repository shows, draws the panel by hand, so a change to what the panel looks like redraws it and `just social` renders `assets/social.png` again. GitHub has no API for the social preview: tell the user the PNG needs uploading under Settings → Social preview.
+
 ## The changelog is the release button
 
 [`CHANGELOG.md`](CHANGELOG.md) is not documentation about releases, it is what causes them. A version section reaching `main` is a release request: Check passes, the Release workflow reads the newest section, and that version's tag, release notes and the `version-name` the extension reports all follow from it. Nearly every push adds no section and releases nothing.

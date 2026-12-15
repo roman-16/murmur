@@ -107,6 +107,18 @@ demo: build
 icon:
     rsvg-convert --width 256 --height 256 '{{root}}/assets/icon.svg' --output '{{root}}/assets/icon.png'
 
+# Render the card a link to the repository shows, to upload under Settings > Social preview
+social:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    fonts="${DEVBOX_PACKAGES_DIR:-}/share/fonts"
+    if [ ! -f "$fonts/Adwaita/AdwaitaSans-Regular.ttf" ]; then
+        echo "Adwaita Sans is not in $fonts: run this inside devbox shell." >&2
+        exit 1
+    fi
+    resvg '{{root}}/assets/social.svg' '{{root}}/assets/social.png' --width 1280 --height 640 \
+        --skip-system-fonts --use-fonts-dir "$fonts" --font-family 'Adwaita Sans' --sans-serif-family 'Adwaita Sans'
+
 # Symlink the build output into the extensions dir and compile the schema
 install: build
     glib-compile-schemas '{{dist}}/schemas'

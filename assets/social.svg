@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="Murmur: speak into any text field in GNOME, or record everything you hear and say">
+  <title>Murmur</title>
+
+  <defs>
+    <radialGradient id="glow" cx="0.1" cy="0.06" r="0.85">
+      <stop offset="0" stop-color="#6E7BF2" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#6E7BF2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6E7BF2"/>
+      <stop offset="1" stop-color="#4B3FCB"/>
+    </linearGradient>
+    <linearGradient id="icon" x1="0" y1="0" x2="0" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6E7BF2"/>
+      <stop offset="1" stop-color="#4B3FCB"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="640" fill="#15151C"/>
+  <rect width="1280" height="640" fill="url(#glow)"/>
+  <rect width="1280" height="6" fill="url(#accent)"/>
+
+  <g transform="translate(80 64) scale(0.4375)">
+    <rect width="256" height="256" rx="60" fill="url(#icon)"/>
+    <g stroke="#FFFFFF" stroke-linecap="round" fill="none">
+      <path d="M 80 72 A 32 32 0 0 0 80 112" stroke-width="9" opacity="0.6"/>
+      <path d="M 176 72 A 32 32 0 0 1 176 112" stroke-width="9" opacity="0.6"/>
+      <path d="M 90 138 A 44 44 0 0 0 166 138" stroke-width="14"/>
+      <path d="M 128 160 L 128 192" stroke-width="14"/>
+      <path d="M 104 192 L 152 192" stroke-width="14"/>
+    </g>
+    <rect x="106" y="50" width="44" height="84" rx="22" fill="#FFFFFF"/>
+  </g>
+
+  <g font-family="Adwaita Sans">
+    <text x="216" y="144" font-size="72" font-weight="700" fill="#FFFFFF">Murmur</text>
+
+    <text x="80" y="262" font-size="31" fill="#CFCDE0">Speak into any text field in GNOME, or record everything you hear and say.</text>
+
+    <g transform="translate(80 318)">
+      <rect width="766" height="219" rx="24" fill="#1D1D22" stroke="#33333B" stroke-width="1.5"/>
+
+      <g transform="translate(27 26) scale(1.1)" fill="#9A9A9A">
+        <rect x="3" width="8" height="13" rx="4"/>
+        <path d="M 1 9 A 6 6 0 0 0 13 9" stroke="#9A9A9A" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <rect x="6" y="15" width="2" height="4"/>
+      </g>
+      <text x="60" y="44" font-size="22" font-weight="700" fill="#9A9A9A">Listening…</text>
+      <rect x="560" y="35" width="134" height="5" rx="2.5" fill="#34343B"/>
+      <rect x="560" y="35" width="82" height="5" rx="2.5" fill="#B8BDF8"/>
+      <text x="740" y="44" font-size="19" fill="#9A9A9A" text-anchor="end">9:58</text>
+
+      <text x="27" y="93" font-size="22" font-weight="700" fill="#E8E8EC">Types into Text Editor</text>
+      <text x="27" y="126" font-size="22" fill="#C2C2C8">Murmur types what I say straight into</text>
+
+      <g font-size="22" font-weight="700" fill="#D6D6DC" text-anchor="middle">
+        <rect x="24" y="148" width="249" height="46" rx="10" fill="#2F2F36"/>
+        <text x="148.5" y="179">Cancel</text>
+        <rect x="285" y="148" width="226" height="46" rx="10" fill="#2F2F36"/>
+        <text x="398" y="179">Copy</text>
+        <rect x="523" y="148" width="219" height="46" rx="10" fill="#2F2F36" stroke="#6E7BF2" stroke-width="3"/>
+        <text x="632.5" y="179">Stop</text>
+      </g>
+    </g>
+
+    <g transform="translate(894 330)" font-size="21">
+      <text y="22" fill="#8F8AA0">Dictate</text>
+      <g transform="translate(0 40)" fill="#E6E4F0" text-anchor="middle">
+        <rect width="92" height="44" rx="9" fill="#23222D" stroke="#3B3949"/>
+        <text x="46" y="29">Super</text>
+        <rect x="104" width="96" height="44" rx="9" fill="#23222D" stroke="#3B3949"/>
+        <text x="152" y="29">Space</text>
+      </g>
+
+      <text y="134" fill="#8F8AA0">Record</text>
+      <g transform="translate(0 152)" fill="#E6E4F0" text-anchor="middle">
+        <rect width="92" height="44" rx="9" fill="#23222D" stroke="#3B3949"/>
+        <text x="46" y="29">Super</text>
+        <rect x="104" width="60" height="44" rx="9" fill="#23222D" stroke="#3B3949"/>
+        <text x="134" y="29">Alt</text>
+        <rect x="176" width="96" height="44" rx="9" fill="#23222D" stroke="#3B3949"/>
+        <text x="224" y="29">Space</text>
+      </g>
+    </g>
+
+    <text x="80" y="592" font-size="22" fill="#8F8AA0">GNOME on Wayland · typed, never pasted · in the cloud or on your own computer</text>
+  </g>
+</svg>

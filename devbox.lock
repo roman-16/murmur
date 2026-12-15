@@ -1,6 +1,44 @@
 {
   "lockfile_version": "1",
   "packages": {
+    "adwaita-fonts@latest": {
+      "last_modified": "2026-12-11T21:24:11Z",
+      "resolved": "github:NixOS/nixpkgs/5845f98838c97f955775009bea141c8e442b692c#adwaita-fonts",
+      "source": "devbox-search",
+      "version": "51.0",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/7zhyln2n8495civ4qnm9rs5mliq03mk4-adwaita-fonts-51.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/7zhyln2n8495civ4qnm9rs5mliq03mk4-adwaita-fonts-51.0"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/w3cy2ghhs98bfnpm20wz6plkbzyw7ahm-adwaita-fonts-51.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/w3cy2ghhs98bfnpm20wz6plkbzyw7ahm-adwaita-fonts-51.0"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/s924w86gv8hzhn85wpqcm1lc9mzp3fil-adwaita-fonts-51.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/s924w86gv8hzhn85wpqcm1lc9mzp3fil-adwaita-fonts-51.0"
+        }
+      }
+    },
     "bun@latest": {
       "last_modified": "2026-12-11T21:24:11Z",
       "resolved": "github:NixOS/nixpkgs/5845f98838c97f955775009bea141c8e442b692c#bun",
@@ -479,6 +517,44 @@
             }
           ],
           "store_path": "/nix/store/b27pfnr0b9d0xqjfasrh6nr0lwpfp4zl-python3-3.14.10"
+        }
+      }
+    },
+    "resvg@latest": {
+      "last_modified": "2026-12-11T21:24:11Z",
+      "resolved": "github:NixOS/nixpkgs/5845f98838c97f955775009bea141c8e442b692c#resvg",
+      "source": "devbox-search",
+      "version": "0.51.0",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/zbalgjhpicxq2g9d4zc4yb05nkdljhgx-resvg-0.51.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/zbalgjhpicxq2g9d4zc4yb05nkdljhgx-resvg-0.51.0"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/izl2yriz8da1asxm520way49v5j9w0h6-resvg-0.51.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/izl2yriz8da1asxm520way49v5j9w0h6-resvg-0.51.0"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/k05zj3dci9afaspi846g5lmjiirzgflh-resvg-0.51.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/k05zj3dci9afaspi846g5lmjiirzgflh-resvg-0.51.0"
         }
       }
     },

@@ -132,6 +132,8 @@ just demo
 
 It runs a dictation in an isolated headless shell against a scripted transcription endpoint, so it needs no key, no network, no microphone and no window left visible, and produces the same take on every machine. [`scripts/demo/README.md`](scripts/demo/README.md) explains the pieces and what is real versus scripted.
 
+The card a link to the repository shows is `assets/social.svg`, with the panel drawn by hand, and `assets/social.png` is what `just social` renders from it, in Adwaita Sans from devbox so every machine renders the same card. GitHub's social preview is a repository setting with no API, so after a change the PNG is uploaded by hand under Settings → Social preview.
+
 ## Releasing
 
 [`CHANGELOG.md`](CHANGELOG.md) is the release button. Add a version section to it in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) form and push it to `main`; that is the whole of it. The version, the tag, the release notes and the `version-name` the extension reports all come from that one section, so shipping is a decision made once, in a diff, rather than a version typed into a form afterwards.
