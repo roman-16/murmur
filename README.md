@@ -61,7 +61,7 @@ That is the whole setup. Put the cursor where the words belong, press `Super+Spa
 
 | Key | What it does |
 | --- | --- |
-| `Super+Space` | Start a dictation, and stop it the same way `Enter` does. Works from anywhere, always |
+| `Super+Space` | Tap to start a dictation, and again to stop it the same way `Enter` does. Or hold it while you speak and let go to stop. Works from anywhere, always |
 | `Enter` | Stop and deliver the transcription |
 | `Ctrl+Enter` | Stop and copy to the clipboard |
 | `Esc` | Cancel, insert nothing, copy nothing |

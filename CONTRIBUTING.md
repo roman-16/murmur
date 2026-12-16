@@ -107,6 +107,7 @@ Everything past that is the compositor, and the interesting failures are all in 
 - a web-based terminal such as the one in VS Code, which only reads key events,
 - the desktop with nothing focused, for the clipboard path,
 - `Esc` mid-dictation, and both `Enter` and `Ctrl+Enter`,
+- the dictation shortcut held while you speak in a field, letting go of `Space` first and then of `Super` first: each stops on release, and the words are typed only once every key is up,
 - a password field, which must land in the field and **not** in the history page,
 - clicking anywhere outside the panel mid-dictation, which must collapse it and hand the keyboard back, whether or not you changed application,
 - a fullscreen window, which the panel has to be visible over,

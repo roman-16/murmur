@@ -28,11 +28,13 @@ Nothing else has to be configured before the first dictation or the first record
 3. Speak. With Grok the transcription appears in the panel while you are still talking; with Mistral or OpenRouter it arrives when you stop.
 4. Press **Enter** (or Super+Space again). The panel closes and the text is inserted.
 
+For a few words, hold **Super+Space** while you speak and let go: steps 2 to 4 in one.
+
 ## The keys
 
 | Key | What it does |
 | --- | --- |
-| **Super+Space** | Starts the dictation, and ends it the same way Enter does. Works whatever is focused |
+| **Super+Space** | Starts the dictation, and ends it the same way Enter does. Held while you speak, ends it when you let go. Works whatever is focused |
 | **Enter** | Stops and delivers the transcription to the destination the panel names |
 | **Ctrl+Enter** | Stops and copies to the clipboard, whatever the panel says it would do |
 | **Esc** | Cancels. Nothing is inserted, nothing is copied |

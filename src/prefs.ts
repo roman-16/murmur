@@ -115,7 +115,7 @@ function dictationGroup(
 
     group.add(makeShortcutRow(window, settings, Key.toggleDictation, {
         title: _('Dictation shortcut'),
-        subtitle: _('Opens the dictation panel, then stops and inserts the transcription'),
+        subtitle: _('Tap to start and stop, or hold while you speak'),
     }));
 
     const panelRow = new Adw.SwitchRow({

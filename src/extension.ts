@@ -1,3 +1,4 @@
+import Clutter from 'gi://Clutter';
 import type Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
@@ -16,6 +17,8 @@ import {SetupNotices} from './lib/shell/setup-notices.js';
 import {Engine} from './lib/transcription/engine.js';
 
 const SHORTCUTS: ShortcutKey[] = [Key.toggleDictation, Key.toggleRecording];
+
+type Shortcut = {flags: Meta.KeyBindingFlags; run: () => Promise<void> | undefined};
 
 // The type definitions declare the session mode without the fields of the mode
 // it is in, which the shell merges into it.
@@ -89,7 +92,7 @@ export default class MurmurExtension extends Extension {
     // demo recording included: a virtual keyboard cannot reach a compositor
     // keybinding while a client window holds the focus.
     async dictate(): Promise<void> {
-        await this.#dictation?.toggle();
+        await this.#dictation?.press();
     }
 
     // A dictation types into whatever has the focus, which on the lock screen is
@@ -115,21 +118,38 @@ export default class MurmurExtension extends Extension {
         if (!settings || screenLocked())
             return;
 
-        const actions: Record<ShortcutKey, () => Promise<void> | undefined> = {
-            [Key.toggleDictation]: () => this.#dictation?.toggle(),
-            [Key.toggleRecording]: () => this.#recordings?.toggle(),
+        const shortcuts: Record<ShortcutKey, Shortcut> = {
+            [Key.toggleDictation]: {
+                flags: Meta.KeyBindingFlags.IGNORE_AUTOREPEAT |
+                    Meta.KeyBindingFlags.TRIGGER_RELEASE,
+                run: () => this.#onDictationKey(),
+            },
+            [Key.toggleRecording]: {
+                flags: Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+                run: () => this.#recordings?.toggle(),
+            },
         };
         const modes = Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW;
         for (const key of SHORTCUTS) {
             if (settings.get_strv(key).length === 0)
                 continue;
-            const id = Main.wm.addKeybinding(
-                key, settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, modes, () => {
-                    actions[key]()?.catch(error => console.error(`murmur: ${errorMessage(error)}`));
-                });
+            const {flags, run} = shortcuts[key];
+            const id = Main.wm.addKeybinding(key, settings, flags, modes, () => {
+                run()?.catch(error => console.error(`murmur: ${errorMessage(error)}`));
+            });
             if (id)
                 this.#bound.add(key);
         }
+    }
+
+    // GNOME 47 hands a keybinding's handler no event, so whether the key went
+    // down or came up is read from the event being processed.
+    #onDictationKey(): Promise<void> | undefined {
+        if (Clutter.get_current_event().type() === Clutter.EventType.KEY_RELEASE) {
+            this.#dictation?.release();
+            return undefined;
+        }
+        return this.#dictation?.press();
     }
 
     #unbindShortcuts(): void {

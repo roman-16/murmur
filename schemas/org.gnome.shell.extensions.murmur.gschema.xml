@@ -89,7 +89,7 @@
     <key name="toggle-dictation" type="as">
       <default><![CDATA[['<Super>space']]]></default>
       <summary>Dictation shortcut</summary>
-      <description>Shortcut that opens the dictation panel, then stops and inserts the transcription.</description>
+      <description>Shortcut that starts a dictation. Tapped, it listens until stopped; held half a second or more, it stops when let go. Then the transcription is inserted.</description>
     </key>
     <key name="toggle-recording" type="as">
       <default><![CDATA[['<Super><Alt>space']]]></default>

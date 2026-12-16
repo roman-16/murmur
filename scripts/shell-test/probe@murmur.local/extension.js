@@ -455,22 +455,46 @@ export default class Probe extends Extension {
 
     async #checkHeldDictation(settings) {
         const keys = this.#keysOf(settings.get_strv('toggle-dictation')[0]);
-
-        this.#keys(keys, Clutter.KeyState.PRESSED);
-        await this.#until(() => this.#card() !== null, 4, 50);
-        const card = this.#card();
-        await this.#settle(HOLD_MS);
-        this.#keys(keys.toReversed(), Clutter.KeyState.RELEASED);
-        await this.#settle();
-
-        this.#ok('the dictation shortcut starts a dictation', card !== null);
-        this.#ok('a dictation shortcut held down leaves its dictation listening',
-            card !== null && this.#card() === card && this.#texts(card).includes('Listening…'),
-            card !== null && this.#card() === card ? JSON.stringify(this.#texts(card)) : 'its panel is gone');
+        const ended = () => this.#until(() => this.#card() === null, 100);
+        const listening = card => card !== null && this.#card() === card &&
+            this.#texts(card).includes('Listening…');
+        const shown = card => card !== null && this.#card() === card
+            ? JSON.stringify(this.#texts(card))
+            : 'its panel is gone';
 
         await this.#hold(keys, 100);
-        this.#ok('pressing the dictation shortcut again ends the dictation',
-            await this.#until(() => this.#card() === null, 100));
+        const tapped = this.#card();
+        this.#ok('the dictation shortcut starts a dictation', tapped !== null);
+        this.#ok('a tap on the dictation shortcut leaves its dictation listening',
+            listening(tapped), shown(tapped));
+        await this.#hold(keys, 100);
+        this.#ok('a second tap on the dictation shortcut ends the dictation', await ended());
+
+        const hold = async (first, then) => {
+            this.#keys(keys, Clutter.KeyState.PRESSED);
+            await this.#until(() => this.#card() !== null, 4, 50);
+            const card = this.#card();
+            await this.#settle(HOLD_MS);
+            const wasListening = listening(card);
+            const before = shown(card);
+            this.#keys(first, Clutter.KeyState.RELEASED);
+            const hasEnded = await ended();
+            this.#keys(then, Clutter.KeyState.RELEASED);
+            await this.#settle();
+            return {before, ended: hasEnded, wasListening};
+        };
+        const key = keys.slice(-1);
+        const modifiers = keys.slice(0, -1).toReversed();
+
+        const keyFirst = await hold(key, modifiers);
+        this.#ok('a dictation shortcut held down keeps one dictation listening',
+            keyFirst.wasListening, keyFirst.before);
+        this.#ok('letting go of the key of a held dictation shortcut ends the dictation',
+            keyFirst.ended);
+
+        const modifierFirst = await hold(modifiers, key);
+        this.#ok('letting go of its modifier first ends a held dictation too',
+            modifierFirst.wasListening && modifierFirst.ended, modifierFirst.before);
     }
 
     async #checkHeldRecording(settings, before) {

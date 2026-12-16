@@ -99,7 +99,7 @@ A dictation starts the engine when you press the shortcut, so the model loads wh
 
 ### Dictation shortcut
 
-Opens the panel and starts listening, then stops and delivers, the same as `Enter`. `Super+Space` by default. It is a system shortcut, so it works whatever is focused, including while the panel is collapsed. Holding it down counts as one press.
+Opens the panel and starts listening, then stops and delivers, the same as `Enter`. `Super+Space` by default. It is a system shortcut, so it works whatever is focused, including while the panel is collapsed. Tapped, the dictation listens until you press it again. Held for half a second or more, it stops when you let go. The words are typed once every key is up.
 
 ### Show the panel when a dictation starts
 

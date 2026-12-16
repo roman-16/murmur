@@ -11,10 +11,15 @@ import {clock} from './clock.js';
 import {DictationIndicator} from './dictation-indicator.js';
 import {type Destination, FocusTracker} from './focus.js';
 import {insertText, typingPace, type Pace} from './insertion.js';
+import {heldModifiers, untilModifiers} from './keys.js';
 import {notify} from './notify.js';
 import {MurmurPanel, type PanelAction} from './panel.js';
 import {Session} from './session.js';
 import type {SetupNotices} from './setup-notices.js';
+
+const HOLD_MS = 500;
+
+type Hold = {cancellable: Gio.Cancellable; startUs: number};
 
 export class Dictation {
     readonly #engine: Engine;
@@ -28,6 +33,7 @@ export class Dictation {
     #copyRequested = false;
     #countdownId = 0;
     #deadlineUs = 0;
+    #hold: Hold | null = null;
     #indicator: DictationIndicator | null = null;
     #panel: MurmurPanel | null = null;
     #session: Session | null = null;
@@ -48,7 +54,7 @@ export class Dictation {
         this.#focusTracker.destroy();
     }
 
-    async toggle(): Promise<void> {
+    async press(): Promise<void> {
         if (this.#session) {
             this.#stop();
             return;
@@ -56,6 +62,7 @@ export class Dictation {
         if (this.#starting)
             return;
 
+        this.#startHold();
         const config = readDictationConfig(this.#settings);
         this.#starting = true;
         try {
@@ -63,6 +70,7 @@ export class Dictation {
             if (this.#lifetime.is_cancelled())
                 return;
             if (setup) {
+                this.#endHold();
                 this.#notices.show(setup);
                 return;
             }
@@ -127,6 +135,15 @@ export class Dictation {
         }
     }
 
+    release(): void {
+        const hold = this.#hold;
+        if (!hold)
+            return;
+        this.#endHold();
+        if (this.#session && GLib.get_monotonic_time() - hold.startUs >= HOLD_MS * 1000)
+            this.#stop();
+    }
+
     cancel(): void {
         this.#cancellable?.cancel();
         this.#closeUi();
@@ -150,9 +167,9 @@ export class Dictation {
             return;
         }
 
+        await untilModifiers(held => held === 0, cancellable);
         this.#closeUi();
-        if (!cancellable.is_cancelled())
-            await insertText(transcript, pace, cancellable);
+        await insertText(transcript, pace, cancellable);
     }
 
     #remember(transcript: string, destination: Destination): void {
@@ -182,7 +199,29 @@ export class Dictation {
         this.#stop();
     }
 
+    // Mutter matches a key's release by the modifiers still held, so a shortcut
+    // whose modifier comes up first never hears its key come up: the modifiers
+    // the press was made with are watched for that.
+    #startHold(): void {
+        this.#endHold();
+        const modifiers = heldModifiers();
+        const hold = {cancellable: new Gio.Cancellable(), startUs: GLib.get_monotonic_time()};
+        this.#hold = hold;
+        if (!modifiers)
+            return;
+        untilModifiers(held => (held & modifiers) !== modifiers, hold.cancellable).then(() => {
+            if (this.#hold === hold)
+                this.release();
+        }, () => {});
+    }
+
+    #endHold(): void {
+        this.#hold?.cancellable.cancel();
+        this.#hold = null;
+    }
+
     #stop(): void {
+        this.#endHold();
         this.#clearCountdown();
         if (this.#panel) {
             this.#panel.status = 'Finishing…';
@@ -198,6 +237,7 @@ export class Dictation {
     }
 
     #endListening(): void {
+        this.#endHold();
         this.#clearCountdown();
         this.#indicator?.destroy();
         this.#indicator = null;

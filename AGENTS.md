@@ -39,6 +39,10 @@ Every change under `engine/` raises the version in `engine/pyproject.toml`: a re
 
 The flake installs the release `flake.release.json` names, its zip and the engine files that zip pins, and never builds the tree it sits in, so `nix build` sees a change to `src/` or `engine/` only once it is released. The Release workflow's `flake` job points that file at GitHub's latest release on every run, not only on one that publishes, so a missed update catches up with the next green Check on `main`.
 
+## The shortcuts
+
+The dictation shortcut tells a tap, which listens until stopped, from a hold of half a second or more, which stops on release, and has no setting for it: one shortcut serves both ways of dictating. The recording shortcut stays a toggle, since nobody holds a key through a call.
+
 ## Recordings
 
 **Piece length** has no ceiling for any service, unlike **Maximum dictation time**: the user decides how long a piece to try, a service that refuses one says why in the failure notification, and **Retry** cuts the recording again at the length set by then.
