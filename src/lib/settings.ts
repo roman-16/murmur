@@ -5,6 +5,7 @@ import type {ModelSettings} from './transcription/engine-protocol.js';
 import {isProviderId, PROVIDERS, type ProviderId} from './transcription/provider.js';
 
 export const Key = {
+    bubblePosition: 'bubble-position',
     interruptedRecording: 'interrupted-recording',
     keptDictations: 'kept-dictations',
     localModel: 'local-model',
@@ -19,7 +20,6 @@ export const Key = {
     recordingFolder: 'recording-folder',
     recordingPieceMinutes: 'recording-piece-minutes',
     rememberDictations: 'remember-dictations',
-    showPanelOnStart: 'show-panel-on-start',
     silenceSeconds: 'silence-timeout-seconds',
     toggleDictation: 'toggle-dictation',
     toggleRecording: 'toggle-recording',
@@ -29,6 +29,10 @@ export const Key = {
 } as const;
 
 export type ShortcutKey = typeof Key.toggleDictation | typeof Key.toggleRecording;
+
+export const BUBBLE_POSITIONS = ['bottom', 'top'] as const;
+
+export type BubblePosition = typeof BUBBLE_POSITIONS[number];
 
 export const MEDIA_CHOICES = ['keep-playing', 'pause', 'quieter'] as const;
 
@@ -43,10 +47,10 @@ export type ProviderConfig =
     | {apiKey: string; kind: 'xai'; terms: string[]};
 
 export type DictationConfig = {
+    bubblePosition: BubblePosition;
     maxSeconds: number;
     media: MediaChoice;
     provider: ProviderConfig;
-    showPanel: boolean;
     silenceSeconds: number;
     typingSpeed: number;
 };
@@ -54,10 +58,10 @@ export type DictationConfig = {
 export function readDictationConfig(settings: Gio.Settings): DictationConfig {
     const provider = readProviderConfig(settings);
     return {
+        bubblePosition: readChoice(settings, Key.bubblePosition, BUBBLE_POSITIONS),
         maxSeconds: cappedSeconds(settings, provider.kind),
-        media: readMediaChoice(settings),
+        media: readChoice(settings, Key.mediaWhileDictating, MEDIA_CHOICES),
         provider,
-        showPanel: settings.get_boolean(Key.showPanelOnStart),
         silenceSeconds: settings.get_int(Key.silenceSeconds),
         typingSpeed: settings.get_int(Key.typingSpeed),
     };
@@ -147,11 +151,12 @@ function cappedSeconds(settings: Gio.Settings, kind: ProviderId): number {
     return cap === undefined ? seconds : Math.min(seconds, cap);
 }
 
-function readMediaChoice(settings: Gio.Settings): MediaChoice {
-    const nick = settings.get_string(Key.mediaWhileDictating);
-    const choice = MEDIA_CHOICES.find(each => each === nick);
+function readChoice<Choice extends string>(
+    settings: Gio.Settings, key: string, choices: readonly Choice[]): Choice {
+    const nick = settings.get_string(key);
+    const choice = choices.find(each => each === nick);
     if (!choice)
-        throw new Error(`${Key.mediaWhileDictating} holds ${nick}, which Murmur does not know`);
+        throw new Error(`${key} holds ${nick}, which Murmur does not know`);
     return choice;
 }
 

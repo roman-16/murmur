@@ -1,6 +1,7 @@
-const SENTENCE = process.env.DEMO_SENTENCE ??
-    'Murmur types what I say straight into the focused field.';
-const DELTA_MS = Number(process.env.DEMO_DELTA_MS ?? 320);
+import {required} from './environment.ts';
+
+const SENTENCE = required('DEMO_SENTENCE');
+const DELTA_MS = Number(required('DEMO_DELTA_MS'));
 
 type Streaming = {
     index: number;

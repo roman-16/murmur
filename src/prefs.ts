@@ -16,7 +16,15 @@ import {makeChoiceRow, makePresetRow, makeSpinRow, showWhileSelected} from './li
 import {makeShortcutRow} from './lib/prefs/shortcut.js';
 import {makeTermsRow} from './lib/prefs/terms.js';
 import {makeTranscribeFileRow} from './lib/prefs/transcribe.js';
-import {Key, MEDIA_CHOICES, type MediaChoice, readIntRange, readProvider} from './lib/settings.js';
+import {
+    BUBBLE_POSITIONS,
+    type BubblePosition,
+    Key,
+    MEDIA_CHOICES,
+    type MediaChoice,
+    readIntRange,
+    readProvider,
+} from './lib/settings.js';
 import {Engine} from './lib/transcription/engine.js';
 import {PROVIDER_IDS, PROVIDERS, type ProviderId} from './lib/transcription/provider.js';
 
@@ -118,12 +126,14 @@ function dictationGroup(
         subtitle: _('Tap to start and stop, or hold while you speak'),
     }));
 
-    const panelRow = new Adw.SwitchRow({
-        title: _('Show the panel when a dictation starts'),
-        subtitle: _('Off, a dictation starts as the indicator in the top bar'),
-    });
-    settings.bind(Key.showPanelOnStart, panelRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-    group.add(panelRow);
+    const positionLabels: Record<BubblePosition, string> = {
+        bottom: _('Bottom'),
+        top: _('Top'),
+    };
+    group.add(makeChoiceRow(settings, Key.bubblePosition, {
+        title: _('Bubble position'),
+        choices: BUBBLE_POSITIONS.map(value => ({label: positionLabels[value], value})),
+    }));
 
     group.add(maxDictationRow(settings));
     group.add(makeSpinRow(settings, Key.silenceSeconds, {

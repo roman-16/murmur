@@ -34,7 +34,7 @@ fi
 
 gsettings set org.gnome.desktop.interface color-scheme prefer-dark
 # With animations off the shell applies an eased value at once, so the take
-# shows the panel as it settles rather than whichever step of a fade the
+# shows the bubble as it settles rather than whichever step of a fade the
 # capture happened to catch.
 gsettings set org.gnome.desktop.interface enable-animations false
 

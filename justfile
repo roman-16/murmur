@@ -74,7 +74,7 @@ test:
     bun test '{{root}}/scripts'
     PYTHONDONTWRITEBYTECODE=1 PYTHONPATH='{{root}}/engine/src' python3 -m unittest discover --start-directory '{{root}}/engine/tests'
 
-# Drive the panel with a real pointer in a throwaway nested GNOME Shell
+# Drive the bubble and the pills with a real pointer in a throwaway nested GNOME Shell
 test-shell: build
     glib-compile-schemas '{{dist}}/schemas'
     bash '{{root}}/scripts/shell-test/run.sh'

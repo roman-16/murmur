@@ -1,60 +1,101 @@
-import Atk from 'gi://Atk';
-import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+import type {Destination} from './focus.js';
 
 const ROLE = 'murmur-dictation';
 
-// A dictation that can be put out of sight needs somewhere to still be seen,
-// which is the problem GNOME already solved for screen recording. Wearing that
-// indicator's style class puts Murmur in the same pill, whatever the theme.
+export type DictationAction = 'cancel' | 'copy' | 'stop';
+
+// Wearing the shell's screen-recording indicator's style class puts Murmur in
+// the same pill, whatever the theme.
+//
+// An open menu holds the keyboard, and the focused field loses its text input
+// while it does, so the destination it reports is the one from before it opened.
 export class DictationIndicator {
-    onToggle: (() => void) | null = null;
+    onAction: ((action: DictationAction) => void) | null = null;
 
     readonly #button: PanelMenu.Button;
-    readonly #countdown: St.Label;
+    readonly #copy: PopupMenu.PopupMenuItem;
+    readonly #menu: PopupMenu.PopupMenu;
+    readonly #stop: PopupMenu.PopupMenuItem;
+
+    #actionId = 0;
+    #destination: Destination = {kind: 'clipboard'};
+    #transcribing = false;
 
     constructor() {
-        this.#button = new PanelMenu.Button(0, 'Murmur', true);
-        this.#button.accessible_role = Atk.Role.PUSH_BUTTON;
+        this.#button = new PanelMenu.Button(0, 'Murmur', false);
         this.#button.add_style_class_name('screen-recording-indicator');
+        this.#button.add_child(new St.Icon({icon_name: 'media-record-symbolic'}));
 
-        const box = new St.BoxLayout();
-        this.#countdown = new St.Label({text: '', y_align: Clutter.ActorAlign.CENTER});
-        box.add_child(this.#countdown);
-        box.add_child(new St.Icon({icon_name: 'media-record-symbolic'}));
-        this.#button.add_child(box);
-
-        // Touch and pointer both, from the one signal that carries them in every
-        // shell version Murmur runs in: the gesture the shell itself moved to is
-        // GNOME 50 and later.
-        this.#button.connect('event', (_actor, event: Clutter.Event) => {
-            const type = event.type();
-            if (type !== Clutter.EventType.BUTTON_PRESS &&
-                type !== Clutter.EventType.TOUCH_BEGIN)
-                return Clutter.EVENT_PROPAGATE;
-            this.onToggle?.();
-            return Clutter.EVENT_STOP;
-        });
-        this.#button.connect('key-press-event', (_actor, event: Clutter.Event) => {
-            const symbol = event.get_key_symbol();
-            if (symbol !== Clutter.KEY_Return && symbol !== Clutter.KEY_KP_Enter &&
-                symbol !== Clutter.KEY_ISO_Enter && symbol !== Clutter.KEY_space)
-                return Clutter.EVENT_PROPAGATE;
-            this.onToggle?.();
-            return Clutter.EVENT_STOP;
-        });
+        this.#menu = this.#button.menu as PopupMenu.PopupMenu;
+        this.#stop = menuItem(this.#menu, 'Stop', () => this.#act('stop'));
+        this.#copy = menuItem(this.#menu, 'Stop and copy', () => this.#act('copy'));
+        menuItem(this.#menu, 'Cancel', () => this.#act('cancel'));
+        this.#sync();
 
         Main.panel.addToStatusArea(ROLE, this.#button, 0, 'right');
     }
 
     destroy(): void {
+        this.#clearAction();
         this.#button.destroy();
     }
 
-    set countdown(text: string) {
-        this.#countdown.text = text;
+    get destination(): Destination {
+        return this.#destination;
     }
+
+    set destination(destination: Destination) {
+        if (this.menuOpen)
+            return;
+        this.#destination = destination;
+        this.#sync();
+    }
+
+    get menuOpen(): boolean {
+        return this.#menu.isOpen;
+    }
+
+    transcribing(): void {
+        this.#transcribing = true;
+        this.#menu.close();
+        this.#sync();
+    }
+
+    // An item's click carries on after its handlers, so whatever ends the
+    // dictation, and the menu with it, waits for the click to finish.
+    #act(action: DictationAction): void {
+        this.#clearAction();
+        this.#actionId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this.#actionId = 0;
+            this.onAction?.(action);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    #clearAction(): void {
+        if (!this.#actionId)
+            return;
+        GLib.source_remove(this.#actionId);
+        this.#actionId = 0;
+    }
+
+    #sync(): void {
+        this.#stop.visible = !this.#transcribing;
+        this.#copy.visible = !this.#transcribing && this.#destination.kind === 'field';
+    }
+}
+
+function menuItem(
+    menu: PopupMenu.PopupMenu, label: string, run: () => void): PopupMenu.PopupMenuItem {
+    const item = new PopupMenu.PopupMenuItem(label);
+    menu.addMenuItem(item);
+    item.connect('activate', run);
+    return item;
 }

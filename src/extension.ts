@@ -63,8 +63,8 @@ export default class MurmurExtension extends Extension {
         // session-modes lists unlock-dialog because a recording has to carry on
         // while the screen is locked: a meeting is recorded with the screen
         // locked. Everything that listens to the keyboard - the shortcuts, and
-        // the dictation with its panel and its eye on the focused field - is let
-        // go of on the lock screen, which #syncLock sees to.
+        // the dictation with its eye on the focused field - is let go of on the
+        // lock screen, which #syncLock sees to.
         if (this.#sessionModeId) {
             Main.sessionMode.disconnect(this.#sessionModeId);
             this.#sessionModeId = 0;

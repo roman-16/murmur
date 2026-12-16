@@ -4,9 +4,9 @@ Thanks for helping out. Issues, ideas and pull requests are all welcome.
 
 ## Scope
 
-Murmur is push-to-talk dictation and recording for GNOME on Wayland: one shortcut, one panel, text into the focused field; another shortcut, one pill, everything you hear and say into a file and its transcript. Things that fit are better transcription, better insertion, fewer surprises. Things that do not: other desktops, other session types, a program or a model shipped inside the extension, and anything that needs a background service, since running inside the shell is the point. The one process Murmur starts beside it, This computer's engine, lives exactly as long as the transcription that started it.
+Murmur is push-to-talk dictation and recording for GNOME on Wayland: one shortcut, one bubble, text into the focused field; another shortcut, one pill, everything you hear and say into a file and its transcript. Things that fit are better transcription, better insertion, fewer surprises. Things that do not: other desktops, other session types, a program or a model shipped inside the extension, and anything that needs a background service, since running inside the shell is the point. The one process Murmur starts beside it, This computer's engine, lives exactly as long as the transcription that started it.
 
-That last one is also why the dictation panel is shell chrome rather than a window: a window would need a second process, and everything a window would give it (alt-tab, minimise, stacking) is worth less than the panel appearing the instant you press the shortcut.
+That last one is also why the dictation bubble is shell chrome rather than a window: a window would need a second process, and everything a window would give it (alt-tab, minimise, stacking) is worth less than the bubble appearing the instant you press the shortcut.
 
 ## Getting set up
 
@@ -30,7 +30,7 @@ just build        # compile src/ into dist/
 just check        # type-check only
 just lint         # oxlint, type-check, the process boundary and the changelog; run before every commit
 just test         # check the changelog parser, how a transcript is put together, the context log, the engine's files and answers, and the engine
-just test-shell   # drive the panel with a real pointer in a throwaway nested shell
+just test-shell   # drive the bubble and the pills with a real pointer in a throwaway nested shell
 just dev          # run in a throwaway, isolated nested GNOME Shell
 just install      # symlink dist/ into your extensions dir
 just notes        # print the version and the notes CHANGELOG.md would publish
@@ -54,9 +54,9 @@ Inside that session the shortcuts are **`Super+J`** to dictate and **`Super+K`**
 ```
 src/extension.ts       the shell half: the shortcuts, the lock screen, and the two features it wires up
 src/prefs.ts           the preferences half
-src/stylesheet.css     geometry for the panel; its colours come from the shell theme
+src/stylesheet.css     geometry for the bubble; its colours come from the shell theme
 src/lib/               shared by both, Gio and GLib only: settings, history, the recording files and their context log, the D-Bus contract, and the transcript
-src/lib/shell/         shell-only: dictation, recording, audio, what is around a recording, media players, panel, indicators, insertion, focus, notifications
+src/lib/shell/         shell-only: dictation, recording, audio, what is around a recording, media players, bubble, indicators, insertion, focus, notifications
 src/lib/prefs/         preferences-only: rows, shortcut capture, dotool diagnostics, names and terms, history page
 src/lib/transcription/ the ways audio becomes text, the table of services, and how This computer's engine is downloaded and run
 engine/                This computer's engine, the murmur-engine package on PyPI
@@ -64,7 +64,7 @@ engine/                This computer's engine, the murmur-engine package on PyPI
 
 `audio.ts` is everything Murmur hears, through GStreamer pipelines inside the shell: a `Microphone` for a dictation, whose samples are collected from the main loop because GJS cannot run on GStreamer's threads, a `Recorder` that lays the microphone and the default output's monitor side by side, as the two channels of an Opus file it writes as it goes and tags as Murmur's, and the pieces a recording is cut into for transcription, one channel at a time.
 
-A dictation is `dictation.ts`, the panel and the delivery, around `session.ts`, which meters the microphone, watches for silence, and hands the audio to a `Transcription` - the seam every service's dictation comes through: fed chunks, told when the microphone is released, and finally the words. There are three implementations of it. `stream.ts` holds a WebSocket open for the dictation and drives a `StreamProtocol` - the endpoint, the frames to send, and the events to make of what comes back, which is most of `xai.ts`. `upload-transcription.ts` keeps the audio and hands it, as a WAV, to the service's `DictationSender` when the dictation ends, which is how `mistral.ts` and `openrouter.ts` take a dictation. `local.ts` pipes the audio into This computer's engine as it is heard. While the microphone is open, `media-quieter.ts` does what **Media while dictating** says to the players `media.ts` finds playing on the session bus: it pauses them through MPRIS, or fades their applications' streams half way down through the shell's mixer, and puts them back when the microphone closes.
+A dictation is `dictation.ts`, the bubble, the indicator's menu and the delivery, around `session.ts`, which meters the microphone, watches for silence, and hands the audio to a `Transcription` - the seam every service's dictation comes through: fed chunks, told when the microphone is released, and finally the words. There are three implementations of it. `stream.ts` holds a WebSocket open for the dictation and drives a `StreamProtocol` - the endpoint, the frames to send, and the events to make of what comes back, which is most of `xai.ts`. `upload-transcription.ts` keeps the audio and hands it, as a WAV, to the service's `DictationSender` when the dictation ends, which is how `mistral.ts` and `openrouter.ts` take a dictation. `local.ts` pipes the audio into This computer's engine as it is heard. While the microphone is open, `media-quieter.ts` does what **Media while dictating** says to the players `media.ts` finds playing on the session bus: it pauses them through MPRIS, or fades their applications' streams half way down through the shell's mixer, and puts them back when the microphone closes.
 
 This computer's engine is `engine/`, the Python package `murmur-engine`, run by `engine.ts` as `python3 -m murmur_engine`, a process of its own for one job - describe a model, try its settings, transcribe a dictation or a piece - which answers one JSON object a line, read by `engine-protocol.ts`. It is Python because the engine, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), is a C library that Python's standard library can call and GJS cannot, and a process of its own because a model running in the compositor would stall the desktop. It is a package on PyPI because extensions.gnome.org reviews no Python, so the extension carries none. `engine.ts` downloads it with transcribe.cpp and the two helper models, checks each file against `engine.json`, unpacks each wheel into a folder of its own with Python's `zipfile`, and puts those folders on the engine's `PYTHONPATH`; `engine-files.ts` decides what is missing from what is on disk. The engine itself makes no connection. Murmur knows no model by name: what a model can do and which settings it takes come from the engine, and the preferences show exactly that, so a family the engine learns needs nothing from Murmur.
 
@@ -86,17 +86,17 @@ The two halves run in **different processes** that load different libraries. Imp
 - **No comments** unless the reason genuinely cannot live in the code, usually an external constraint such as a protocol quirk or a shell API that changed shape between versions.
 - **Alphabetical order** for fields, imports, keys and options where the order carries no meaning.
 - **Full-length flags** in shell code and recipes: `--recursive`, not `-r`.
-- **The panel is the shell's own surfaces, not a lookalike.** `popup-menu-content` for the frame, then `message`, `message-header`, `message-source-icon`, `message-source-title`, `event-time`, `message-box`, `message-content`, `message-title`, `message-action-bin`, `notification-button` and `slider` inside it, and `screen-recording-indicator` for both pills in the top bar, whose recording menu is the shell's own popup menu. Build a new element out of the class the shell already uses for that element, and check what it looks like in `data/theme/gnome-shell-sass/` in the shell's own source rather than guessing.
+- **What Murmur draws is the shell's own surfaces, not lookalikes.** `osd-window` for the bubble, the pill GNOME shows the volume in, with the shell's own `Spinner` in it, and `screen-recording-indicator` for both pills in the top bar, whose menus are the shell's own popup menus. The waveform is drawn in the OSD's text colour, read from the theme node. Build a new element out of the class the shell already uses for that element, and check what it looks like in `data/theme/gnome-shell-sass/` in the shell's own source rather than guessing.
 - **Anything that floats over a window wears a class the theme gives an edge.** Popovers and OSD panels get a border and a shadow in every theme because the shell puts them over arbitrary content; a `message` gets neither, because in the shell it only ever sits inside one of those. A card that borrows the wrong one is invisible the moment somebody's theme paints windows the colour it paints cards - which Adwaita hides and a generated theme does not.
-- **The keyboard goes on the control that acts, never on the frame.** A focused surface wears the theme's focus ring for as long as it is open, and no shell surface does that. Keys the panel answers for itself are taken in the capture phase, since `St.Button` activates on `Return` whatever modifier is held.
-- **Declare as little as possible in `src/stylesheet.css`.** An extension's declaration outranks the theme's, `!important` included (`ORIGIN_OFFSET_EXTENSION` in `st-theme.c`), so every property set there is one no theme can ever change. Geometry the theme has no opinion about, and nothing else: never a colour, a corner, a border, a shadow or a font. Anything that needs a colour needs a shell class instead. The one `!important` there keeps the `message` inside the frame from having a surface of its own: between two extensions `!important` decides (`ORIGIN_OFFSET_IMPORTANT`), then the more specific selector, then whichever loaded last, and an extension that restyles the shell - Blur my Shell's popup blur, for one - paints every `message` with it.
+- **Nothing on screen during a dictation takes the keyboard or a click.** The bubble is neither focusable nor reactive, so keys and clicks go where they would have anyway; what controls a dictation lives in the indicator's menu.
+- **Declare as little as possible in `src/stylesheet.css`.** An extension's declaration outranks the theme's, `!important` included (`ORIGIN_OFFSET_EXTENSION` in `st-theme.c`), so every property set there is one no theme can ever change. Geometry the theme has no opinion about, and nothing else: never a colour, a corner, a border, a shadow or a font. Anything that needs a colour needs a shell class instead, or the colour the theme gives the class it sits in, read from the theme node as the waveform's is.
 - **The `@girs` types lag the shell.** They describe an API that may no longer exist, so a shell API change type-checks and then throws at runtime: `addChrome`'s `affectsInputRegion` and `Clutter.get_default_backend()` are both declared for GNOME 51, which has neither. It cuts the other way too - `Clutter.ClickGesture` type-checks and exists only from GNOME 50 on, while `metadata.json` claims 47. Check anything shell-side against the shell's own JavaScript, for the oldest version claimed as well as the newest, and run it.
 
 ## Testing a change
 
 `just test` covers the changelog parser, because that one decides what gets published, and `transcript.ts` and `context-log.ts`, because what a transcript says about who spoke, when, and what was going on is decided there and nowhere a service could check it. It also covers what Murmur makes of the engine's answers and what it has left to download, and the parts of `engine/` that need no engine: how speech and voices become timed lines.
 
-`just test-shell` covers the panel, by building it inside a throwaway headless GNOME Shell and clicking it with a real pointer. Run it after anything under `src/lib/shell/`; [`scripts/shell-test/README.md`](scripts/shell-test/README.md) explains why it needs a whole compositor, and why a synthetic click that never lands makes for a test that cannot fail. It is not in CI, because a runner has no GNOME Shell.
+`just test-shell` covers the bubble and the pills, by building them inside a throwaway headless GNOME Shell and moving and clicking a real pointer over them. Run it after anything under `src/lib/shell/`; [`scripts/shell-test/README.md`](scripts/shell-test/README.md) explains why it needs a whole compositor, and why a synthetic click that never lands makes for a test that cannot fail. It is not in CI, because a runner has no GNOME Shell.
 
 `just review` runs Shexli, the checker whose notices extensions.gnome.org prints above every review, on what `just build` produced, at the commit of the site's repository the `justfile` pins. It fails on any notice but the ones `scripts/review.ts` expects: the clipboard one stays for as long as Murmur copies to the clipboard, which its description declares. The checker reads names, not behaviour: it finds a teardown only in a method called `destroy`, `dispose`, `cleanup`, `stop` or `disable`, and the reason for `unlock-dialog` only as the first comment inside `disable()`.
 
@@ -106,12 +106,13 @@ Everything past that is the compositor, and the interesting failures are all in 
 - a terminal, for a client that reports one big text field,
 - a web-based terminal such as the one in VS Code, which only reads key events,
 - the desktop with nothing focused, for the clipboard path,
-- `Esc` mid-dictation, and both `Enter` and `Ctrl+Enter`,
+- **Stop**, **Stop and copy** and **Cancel** in the indicator's menu, while listening and while the words are on their way,
 - the dictation shortcut held while you speak in a field, letting go of `Space` first and then of `Super` first: each stops on release, and the words are typed only once every key is up,
 - a password field, which must land in the field and **not** in the history page,
-- a video playing in a browser and music in a player under each choice of **Media while dictating**, the dictation ended by the shortcut, by `Esc` and by letting go of a held shortcut: what played comes back each time, and a volume moved meanwhile stays where it was put,
-- clicking anywhere outside the panel mid-dictation, which must collapse it and hand the keyboard back, whether or not you changed application,
-- a fullscreen window, which the panel has to be visible over,
+- a video playing in a browser and music in a player under each choice of **Media while dictating**, the dictation ended by the shortcut, by **Cancel** and by letting go of a held shortcut: what played comes back each time, and a volume moved meanwhile stays where it was put,
+- the pointer moved onto the bubble and away mid-dictation, which must fade it out and back, and a click on it, which must reach the window underneath,
+- both **Bubble position** choices, on a second monitor, and with a dock reserving space at the bottom,
+- a fullscreen window, which the bubble has to be visible over,
 - **all four transcription services**, since each speaks its own protocol and only one of them is exercised by a dictation - and Mistral and OpenRouter are the ones that transcribe nothing until the microphone closes. `MURMUR_PROVIDER=openrouter just dev` switches the throwaway session over,
 - **This computer** with a model that streams and one that does not, a dictation and a recording with each, **Words as you speak** off, a family setting the model refuses, **Download** cancelled partway and done again, the engine missing when the shortcut is pressed, a model file moved away, and a file that is not a speech model. `MURMUR_PROVIDER=local LOCAL_MODEL=~/Models/parakeet-tdt-0.6b-v3-Q8_0.gguf just dev` sets the throwaway session up with the engine you already downloaded,
 - a **recording** with each service, with something playing and something said, stopped both from the shortcut and from the pill's menu, then **Open** and **Copy path** on its notification, and **Discard…**; one longer than ten minutes, with two voices on the call speaking across a cut, to see them keep their numbers; and one with **Piece length** at 0 and at 1,
@@ -132,9 +133,9 @@ The animation in the README records itself, unattended, in about a minute:
 just demo
 ```
 
-It runs a dictation in an isolated headless shell against a scripted transcription endpoint, so it needs no key, no network, no microphone and no window left visible, and produces the same take on every machine. [`scripts/demo/README.md`](scripts/demo/README.md) explains the pieces and what is real versus scripted.
+It runs a dictation in an isolated headless shell against a scripted transcription endpoint, with a microphone of its own that hears a scripted voice, so it needs no key, no network, no microphone and no window left visible, and produces the same take on every machine. [`scripts/demo/README.md`](scripts/demo/README.md) explains the pieces and what is real versus scripted.
 
-The card a link to the repository shows is `assets/social.svg`, with the panel drawn by hand, and `assets/social.png` is what `just social` renders from it, in Adwaita Sans from devbox so every machine renders the same card. GitHub's social preview is a repository setting with no API, so after a change the PNG is uploaded by hand under Settings → Social preview.
+The card a link to the repository shows is `assets/social.svg`, with the bubble drawn by hand, and `assets/social.png` is what `just social` renders from it, in Adwaita Sans from devbox so every machine renders the same card. GitHub's social preview is a repository setting with no API, so after a change the PNG is uploaded by hand under Settings → Social preview.
 
 ## Releasing
 

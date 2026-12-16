@@ -26,7 +26,7 @@ The downloaded engine is built for the usual Linux systems. On NixOS it finds ne
 
 ## With Mistral, OpenRouter or a model that does not stream, nothing appears until you stop
 
-Mistral and OpenRouter transcribe a dictation in one request when you stop, and the words arrive together a moment later: OpenRouter has no streaming transcription API, and Mistral's costs twice what its model for files does. A model on this computer that does not stream, which is most of them, hears the dictation whole when you stop as well. The panel still shows the level, the countdown and where the text will land, but the transcription itself cannot be watched as it is spoken. Grok can, and so can a model on this computer that streams, such as Parakeet Unified EN, Nemotron Speech Streaming or Voxtral Realtime.
+Mistral and OpenRouter transcribe a dictation in one request when you stop, and the words arrive together a moment later: OpenRouter has no streaming transcription API, and Mistral's costs twice what its model for files does. A model on this computer that does not stream, which is most of them, hears the dictation whole when you stop as well. The bubble's waveform still moves with your voice, but the transcription itself cannot be watched as it is spoken. Grok can, and so can a model on this computer that streams, such as Parakeet Unified EN, Nemotron Speech Streaming or Voxtral Realtime.
 
 A dictation any of these fails is lost whole, since nothing had arrived before it failed; with one that shows the words as you speak, the words already shown are copied to the clipboard.
 
@@ -88,15 +88,15 @@ Detection is positive evidence only. Murmur can prove a text field exists, never
 
 X11 applications report their fields through ibus, which Murmur learns about from events rather than by asking. Until the first focus change after the extension starts, it has heard nothing, so a field that already had focus reads as no field and the transcription goes to the clipboard. Clicking into the field once settles it for the rest of the session.
 
-## The panel is not a window
+## The bubble is not a window
 
-A GNOME Shell extension runs inside the compositor, so it has no client to hand the window manager and everything it draws is shell chrome. The dictation panel therefore cannot be alt-tabbed to, minimised, dragged, or pushed behind an application: chrome is always drawn above windows.
+A GNOME Shell extension runs inside the compositor, so it has no client to hand the window manager and everything it draws is shell chrome. The bubble therefore cannot be alt-tabbed to, minimised, dragged, or pushed behind an application: chrome is always drawn above windows, a fullscreen one included, and the bubble stays for as long as Murmur listens.
 
-What it does instead is get out of the way. Clicking anything else collapses the panel, leaving the indicator and its countdown in the top bar, and clicking that indicator brings the panel back. A window pushed behind a maximised application would show you nothing at all; the top bar keeps the dictation in sight.
+What it does instead is get out of the way. A click on it reaches the window underneath, and it fades out while the pointer moves near it, so what is behind it can be seen and clicked.
 
-## The panel shows the last four lines
+## The bubble shows one line
 
-The transcription is a caption, not a document: it follows the newest words and older lines scroll out of sight, with no way to scroll back while you are still speaking. Nothing is lost - the whole dictation is what gets typed or copied when you stop, and it is in the history afterwards.
+The words under the waveform are a caption, not a document: one line that follows the newest words, cut at its start, with no way to read back while you are still speaking. Nothing is lost - the whole dictation is what gets typed or copied when you stop, and it is in the history afterwards.
 
 ## The virtual keyboard is limited to your layout
 
@@ -112,12 +112,12 @@ Murmur transcribes and inserts. It has no vocabulary for "delete that", no dicta
 
 ## A transcription is always one line
 
-Every line break the model produces is flattened to a space before the transcription is shown, typed or copied, because Murmur types a line break as `Enter`, and `Enter` means *send* in a chat box, *run* in a shell and *search* in a filter. A dictated list therefore arrives with its bullets inline, and there is no way to get the line breaks back, `Ctrl+Enter` included.
+Every line break the model produces is flattened to a space before the transcription is shown, typed or copied, because Murmur types a line break as `Enter`, and `Enter` means *send* in a chat box, *run* in a shell and *search* in a filter. A dictated list therefore arrives with its bullets inline, and there is no way to get the line breaks back, **Stop and copy** included.
 
 ## One language at a time, chosen by the model
 
 There is no language setting. Every service detects the language from what it hears, and none is told which one to expect. Voxtral works well for a single language and less well when you switch mid-sentence; Grok is built to follow a switch; what an OpenRouter model does is the model's own business. Nothing in Murmur biases any of them towards the language you actually speak.
 
-## Only one key is guaranteed to reach Murmur
+## Only one key reaches a dictation
 
-`Enter`, `Ctrl+Enter` and `Esc` reach the panel only while it is on screen, and looking anywhere else collapses it. That is the point, but it means the dictation shortcut is the only key that always works. To cancel a dictation you have clicked away from, click the top-bar indicator to bring the panel back, then `Esc` or **Cancel**.
+A dictation never takes the keyboard, so the dictation shortcut is the only key that controls it: `Enter` and `Esc` go to the application in front, as they always do. Copying instead of typing, and cancelling, are in the menu of the red indicator in the top bar.

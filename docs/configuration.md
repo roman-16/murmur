@@ -29,7 +29,7 @@ Which service transcribes your dictations and your recordings. Only the chosen o
 
 Mistral Voxtral is the default. Grok is the most accurate of the three while you speak - first on Artificial Analysis's English streaming benchmark in September 2026, with 2.7% of words wrong - costs less, and ends no dictation of its own. Its key works once the xAI account holds credit.
 
-With Grok a dictation streams to its realtime model while you speak. With Mistral and OpenRouter it is sent when you stop, whole, and nothing appears in the panel until the words arrive a moment later; everything else - the level, the countdown, the destination, the keys - is the same. Mistral transcribes a dictation with Voxtral Small Transcribe 3, the model it uses for recordings, which is half the price of its realtime one and takes your names and terms. It is sent in one request, so it ends after ten minutes.
+With Grok a dictation streams to its realtime model while you speak. With Mistral and OpenRouter it is sent when you stop, whole, and no words appear under the bubble's waveform; they arrive in the field a moment after you stop, and everything else - the waveform, the menu, where the words go - is the same. Mistral transcribes a dictation with Voxtral Small Transcribe 3, the model it uses for recordings, which is half the price of its realtime one and takes your names and terms. It is sent in one request, so it ends after ten minutes.
 
 A recording goes up when it stops, in pieces of at most the [**Piece length**](#piece-length), ten minutes by default, to the service's model for files: Grok's own, Voxtral Small Transcribe 3 with Mistral, and the model you picked with OpenRouter. Your microphone and what the computer plays are sent as separate requests, each billed for its own length, so a call where both sides talk throughout costs about twice what its length alone would; a channel with nothing on it for a whole piece is not sent.
 
@@ -85,8 +85,8 @@ With the engine come two small models of its own, which Murmur uses on every rec
 Below it are the model's own settings: exactly the ones the engine says this model takes, and kept for each model file separately, so switching back to a model brings its settings back.
 
 - **Language**, for a model that speaks more than one: **Automatic** detects it, or pick the one you speak.
-- **Words as you speak**, for a model that streams: the panel shows the words while you talk, as with Grok. Off, the model hears the whole dictation when you stop.
-- **Wait for settled words**, under it: the panel shows a word only once the model has stopped revising it, so the text is steadier and a little later.
+- **Words as you speak**, for a model that streams: the bubble shows the newest words while you talk, as with Grok. Off, the model hears the whole dictation when you stop.
+- **Wait for settled words**, under it: the bubble shows a word only once the model has stopped revising it, so the text is steadier and a little later.
 - **Punctuation** and **Numbers as digits**, for a model that can turn either off or on.
 - **Fillers and repeats**, for a model that can leave them out: **Leave out** drops um, uh, words said twice and false starts, and **Keep** writes them as said.
 - **Model settings**: the settings of the model's family, by the engine's own names - a lookahead in milliseconds for one, a temperature for another. Each says **Automatic** until you change it, and the undo button sets it back. A setting marked *Only while words appear as you speak* changes nothing in a recording.
@@ -99,24 +99,24 @@ A dictation starts the engine when you press the shortcut, so the model loads wh
 
 ### Dictation shortcut
 
-Opens the panel and starts listening, then stops and delivers, the same as `Enter`. `Super+Space` by default. It is a system shortcut, so it works whatever is focused, including while the panel is collapsed. Tapped, the dictation listens until you press it again. Held for half a second or more, it stops when you let go. The words are typed once every key is up.
+Shows the bubble and starts listening, then stops and delivers, the same as **Stop** in the indicator's menu. `Super+Space` by default. It is a system shortcut, so it works whatever is focused. Tapped, the dictation listens until you press it again. Held for half a second or more, it stops when you let go. The words are typed once every key is up.
 
-### Show the panel when a dictation starts
+### Bubble position
 
-Whether a dictation opens the panel or begins collapsed. On by default.
+Where the bubble sits on the screen you are working on. **Bottom** by default.
 
 | | |
 | --- | --- |
-| **On** | The panel opens at the bottom of the screen you are working on and holds the keyboard, so `Enter`, `Ctrl+Enter` and `Esc` control the dictation straight away |
-| **Off** | Nothing is drawn over your work. Only the indicator appears in the top bar; click it when you want to see the transcription |
+| **Bottom** | Where GNOME shows the volume, clear of anything docked there |
+| **Top** | Just below the top bar |
 
-Either way the rule is the same once a dictation is running: the panel is on screen exactly while it holds the keyboard. Looking anywhere else collapses it to the top-bar indicator, and clicking that indicator brings it back with the keyboard.
+A change applies from the next dictation. Either way the bubble fades out while the pointer moves near it, and a click on it reaches what is underneath.
 
 ### Maximum dictation time
 
-Seconds after which a dictation ends on its own and delivers what it has. 600 by default. This is a safety net for a dictation you walked away from, not a way to keep dictations short. The countdown shows in the panel and in the top-bar indicator, in hours once a dictation runs past one.
+Seconds after which a dictation ends on its own and delivers what it has. 600 by default. This is a safety net for a dictation you walked away from, not a way to keep dictations short, so it shows no countdown.
 
-How high it goes is the selected service's business, so the number you set is always the number the countdown starts at:
+How high it goes is the selected service's business, so the number you set is always how long a dictation can run:
 
 | Service | This row goes up to |
 | --- | --- |
@@ -143,7 +143,7 @@ What a browser, a music player or any other application with media controls does
 | **Pause** | It pauses as the dictation starts and plays on from there once the microphone closes. A player that offers no pause keeps playing |
 | **Play quieter** | It fades half way down its own volume within a quarter of a second, and back up once the microphone closes |
 
-It comes back the moment the microphone closes, however the dictation ends - stopped, cancelled with `Esc`, failed, or the screen locked - rather than once the words are typed. Only what was playing as the dictation started is touched: a player you start during it, or one already paused, is left as it is, and so is one you play, stop or turn up or down yourself while you dictate. An application playing without media controls, such as a game or a call, is never touched, and neither is anything while you record, since a recording records what plays.
+It comes back the moment the microphone closes, however the dictation ends - stopped, cancelled, failed, or the screen locked - rather than once the words are typed. Only what was playing as the dictation started is touched: a player you start during it, or one already paused, is left as it is, and so is one you play, stop or turn up or down yourself while you dictate. An application playing without media controls, such as a game or a call, is never touched, and neither is anything while you record, since a recording records what plays.
 
 **Play quieter** lowers the application's own volume, the one GNOME Settings shows under Sound, so a browser plays all its tabs quieter, a call in another tab included, and a stream the player opens during the dictation is quieter too. Should GNOME Shell crash mid-dictation, the application stays half way down, and PipeWire remembers that for it until you move its volume once.
 
@@ -255,7 +255,7 @@ On by default. The text of every finished dictation is appended to `~/.local/sta
 - **The bin** beside a dictation deletes it, and **Undo** on the toast puts it back.
 - **Clear history…** deletes the file, after asking.
 - The list shows 128 at a time, and **Show older dictations** at its end the next 128.
-- A field the application reports as a password is never kept, nor is a dictation you cancelled with `Esc`. XWayland applications report nothing, so a password dictated into one would be kept.
+- A field the application reports as a password is never kept, nor is a dictation you cancelled. XWayland applications report nothing, so a password dictated into one would be kept.
 
 Turn the switch off and nothing further is written. What is already there stays until you clear it, and uninstalling does not remove it:
 
@@ -285,7 +285,7 @@ gsettings set org.gnome.shell.extensions.murmur toggle-recording "['<Super><Alt>
 gsettings set org.gnome.shell.extensions.murmur recording-folder '~/Notes/Calls'
 gsettings set org.gnome.shell.extensions.murmur recording-piece-minutes 30
 gsettings set org.gnome.shell.extensions.murmur record-context false
-gsettings set org.gnome.shell.extensions.murmur show-panel-on-start false
+gsettings set org.gnome.shell.extensions.murmur bubble-position top
 gsettings set org.gnome.shell.extensions.murmur max-dictation-seconds 120
 gsettings set org.gnome.shell.extensions.murmur silence-timeout-seconds 3
 gsettings set org.gnome.shell.extensions.murmur typing-speed 500
@@ -293,6 +293,7 @@ gsettings set org.gnome.shell.extensions.murmur typing-speed 500
 
 | Key | Type | Default | Range |
 | --- | --- | --- | --- |
+| `bubble-position` | `bottom` or `top` | `bottom` | |
 | `local-model` | string | empty | The full path of a speech model the engine runs |
 | `local-model-settings` | dictionary | empty | For each model file's full path, the settings changed from the engine's own: `language`, `live`, `settle`, `pnc`, `itn`, `transcript_style` (`clean` or `verbatim`), or the family's own as `ParakeetBufferedStreamOptions.right_ms` |
 | `max-dictation-seconds` | integer | 600 | 15 to 86400, and to 600 in the preferences while Mistral, OpenRouter or This computer is selected |
@@ -304,7 +305,6 @@ gsettings set org.gnome.shell.extensions.murmur typing-speed 500
 | `recording-folder` | string | `~/Documents/Murmur` | Any folder; a leading `~` is your home folder |
 | `recording-piece-minutes` | integer | 10 | 0 to 1440; 0 transcribes a recording at once |
 | `remember-dictations` | boolean | `true` | |
-| `show-panel-on-start` | boolean | `true` | |
 | `silence-timeout-seconds` | integer | 0 | 0 to 30 |
 | `toggle-dictation` | string list | `['<Super>space']` | |
 | `toggle-recording` | string list | `['<Super><Alt>space']` | |

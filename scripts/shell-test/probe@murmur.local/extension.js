@@ -2,10 +2,12 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {Spinner} from 'resource:///org/gnome/shell/ui/animation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 // In preference order, and every one of them a client that reports a focused
@@ -18,6 +20,7 @@ const CLIENT_APPS = [
     'org.gnome.Ptyxis.desktop',
     'org.gnome.Terminal.desktop',
 ];
+const FIELD = {app: 'Text Editor', kind: 'field', password: false};
 const HOLD_MS = 1500;
 const KEY_STEP_US = 20000;
 const MODIFIER_KEYS = {
@@ -32,9 +35,9 @@ const WINDOW_TRIES = 30;
 
 export default class Probe extends Extension {
     #app = null;
+    #bubble = null;
     #failures = [];
     #keyboard = null;
-    #panel = null;
     #passes = 0;
     #pointer = null;
     #client = null;
@@ -69,8 +72,8 @@ export default class Probe extends Extension {
         for (const id of this.#timeouts)
             GLib.source_remove(id);
         this.#timeouts = [];
-        this.#panel?.destroy();
-        this.#panel = null;
+        this.#bubble?.destroy();
+        this.#bubble = null;
         this.#app?.request_quit();
         this.#app = null;
     }
@@ -198,24 +201,43 @@ export default class Probe extends Extension {
         return this.#descendants(root, actor => actor instanceof St.Label).map(label => label.text);
     }
 
-    #card() {
-        const [card] = this.#descendants(
+    #body() {
+        const [body] = this.#descendants(
             Main.layoutManager.uiGroup,
-            actor => actor.style_class?.includes('murmur-panel') ?? false);
-        return card ?? null;
+            actor => actor.style_class?.includes('murmur-bubble') ?? false);
+        return body ?? null;
     }
 
-    #buttons() {
-        const card = this.#card();
-        if (!card)
-            return [];
-        return this.#descendants(card, actor => actor instanceof St.Button);
+    #part(body, styleClass) {
+        const [part] = this.#descendants(body, actor => actor.style_class === styleClass);
+        return part ?? null;
     }
 
-    #holdsKeyboard() {
-        const card = this.#card();
-        const focus = global.stage.get_key_focus();
-        return card !== null && focus !== null && card.contains(focus);
+    #opacity() {
+        return this.#body()?.opacity ?? -1;
+    }
+
+    #onMonitor(actor, index) {
+        const monitor = Main.layoutManager.monitors[index];
+        const [x] = actor?.get_transformed_position() ?? [-1];
+        return monitor !== undefined && x >= monitor.x && x < monitor.x + monitor.width;
+    }
+
+    async #move(x, y) {
+        this.#pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+        await this.#settle();
+    }
+
+    async #newBubble(Bubble, position) {
+        this.#bubble?.destroy();
+        this.#bubble = new Bubble(position);
+        await this.#settle(600);
+        return this.#body();
+    }
+
+    #dropBubble() {
+        this.#bubble?.destroy();
+        this.#bubble = null;
     }
 
     // A real client, so that focus behaves the way it does in a session. Nothing
@@ -249,48 +271,12 @@ export default class Probe extends Extension {
         return null;
     }
 
-    async #checkDestination(FocusTracker, MurmurPanel) {
-        if (!this.#client) {
-            this.#fail('a client is available to read a destination from', 'none opened');
-            return;
-        }
-
-        this.#panel?.destroy();
-        this.#panel = null;
-        this.#client.activate(global.get_current_time());
-        await this.#settle(800);
-
-        const state = () => {
-            const focus = Main.inputMethod.currentFocus;
-            return `currentFocus=${focus !== null} isFocused=${focus?.is_focused()} ` +
-                `panelHasKeyboard=${this.#holdsKeyboard()}`;
-        };
-
-        const tracker = new FocusTracker();
-        try {
-            this.#ok('a focused text field reads as a field',
-                tracker.current().kind === 'field', state());
-
-            this.#panel = new MurmurPanel();
-            await this.#settle(500);
-            this.#ok('the destination survives the panel taking the keyboard',
-                tracker.current().kind === 'field', state());
-
-            this.#panel.releaseKeyboard();
-            await this.#settle(500);
-            this.#ok('the destination comes back once the keyboard is released',
-                tracker.current().kind === 'field', state());
-        } finally {
-            tracker.destroy();
-        }
-    }
-
     async #run() {
         const murmur = Main.extensionManager.lookup(MURMUR_UUID);
         if (!murmur?.stateObj || !murmur.path)
             throw new Error(`${MURMUR_UUID} is not loaded`);
 
-        const {MurmurPanel} = await import(`file://${murmur.path}/lib/shell/panel.js`);
+        const {Bubble} = await import(`file://${murmur.path}/lib/shell/bubble.js`);
         const {DictationIndicator} =
             await import(`file://${murmur.path}/lib/shell/dictation-indicator.js`);
         const {RecordingIndicator} =
@@ -311,30 +297,26 @@ export default class Probe extends Extension {
 
         // The first pointer interaction of a session produces no crossing, so
         // whatever it lands on reads as unhovered however healthy it is. Spend
-        // it on empty desktop, before there is a panel for it to collapse.
+        // it on empty desktop.
         await this.#click(640, 300);
 
-        const fired = [];
         await this.#checkHistory(History);
         await this.#checkEmptyWrite(murmur.path);
         await this.#checkHeldShortcuts(murmur);
 
-        this.#panel = new MurmurPanel();
-        this.#panel.destination = {app: 'Text Editor', kind: 'field', password: false};
-        this.#panel.transcript = 'the quick brown fox';
-        this.#panel.onAction = action => fired.push(action);
-        await this.#settle(600);
+        const window = await this.#openWindow();
+        this.#ok('a window can be opened to test against', window !== null,
+            this.#app
+                ? `${this.#app.get_id()} opened no focused window`
+                : `none of ${CLIENT_APPS.join(', ')} is installed system-wide`);
 
-        this.#checkSurface();
-        await this.#checkOneSurface();
-        await this.#checkButtons(fired);
-        await this.#checkKeyboard();
-        await this.#checkCollapse();
-        await this.#checkDestination(FocusTracker, MurmurPanel);
-        await this.#checkPlacement(MurmurPanel);
-        await this.#checkCollapsedStart(MurmurPanel);
-        await this.#checkTranscript(MurmurPanel);
-        await this.#checkTeardown(DictationIndicator);
+        await this.#checkBubble(Bubble);
+        await this.#checkNear(Bubble);
+        await this.#checkWords(Bubble);
+        await this.#checkClickThrough(Bubble);
+        await this.#checkPlacement(Bubble);
+        await this.#checkIndicator(DictationIndicator);
+        await this.#checkMenuDestination(DictationIndicator, FocusTracker);
         await this.#checkRecordingPill(RecordingIndicator);
         const recorded = await this.#checkAudio(murmur.path);
         await this.#checkContext(murmur.path);
@@ -446,7 +428,7 @@ export default class Probe extends Extension {
         await this.#checkCarriedOn(murmur, settings, before);
 
         settings.set_string('mistral-api-key', key);
-        if (this.#card() !== null || this.#pills(before).length > 0) {
+        if (this.#body() !== null || this.#pills(before).length > 0) {
             murmur.stateObj.disable();
             settings.reset('interrupted-recording');
             murmur.stateObj.enable();
@@ -456,15 +438,17 @@ export default class Probe extends Extension {
 
     async #checkHeldDictation(settings) {
         const keys = this.#keysOf(settings.get_strv('toggle-dictation')[0]);
-        const ended = () => this.#until(() => this.#card() === null, 100);
-        const listening = card => card !== null && this.#card() === card &&
-            this.#texts(card).includes('Listening…');
-        const shown = card => card !== null && this.#card() === card
-            ? JSON.stringify(this.#texts(card))
-            : 'its panel is gone';
+        const ended = () => this.#until(() => this.#body() === null, 100);
+        const listening = body => body !== null && this.#body() === body &&
+            this.#part(body, 'murmur-waveform')?.visible === true;
+        const shown = body => {
+            if (body === null || this.#body() !== body)
+                return 'its bubble is gone';
+            return this.#part(body, 'murmur-waveform')?.visible ? 'listening' : 'transcribing';
+        };
 
         await this.#hold(keys, 100);
-        const tapped = this.#card();
+        const tapped = this.#body();
         this.#ok('the dictation shortcut starts a dictation', tapped !== null);
         this.#ok('a tap on the dictation shortcut leaves its dictation listening',
             listening(tapped), shown(tapped));
@@ -473,11 +457,11 @@ export default class Probe extends Extension {
 
         const hold = async (first, then) => {
             this.#keys(keys, Clutter.KeyState.PRESSED);
-            await this.#until(() => this.#card() !== null, 4, 50);
-            const card = this.#card();
+            await this.#until(() => this.#body() !== null, 4, 50);
+            const body = this.#body();
             await this.#settle(HOLD_MS);
-            const wasListening = listening(card);
-            const before = shown(card);
+            const wasListening = listening(body);
+            const before = shown(body);
             this.#keys(first, Clutter.KeyState.RELEASED);
             const hasEnded = await ended();
             this.#keys(then, Clutter.KeyState.RELEASED);
@@ -611,147 +595,165 @@ export default class Probe extends Extension {
         return fresh() ?? null;
     }
 
-    // The theme gives a class meant for sitting inside another surface a
-    // transparent border and shadow, which leaves a card the colour of the
-    // window behind it with nothing to separate it. Read from the theme rather
-    // than from a screenshot, because whether it shows depends on the wallpaper.
-    #checkSurface() {
-        const node = this.#card().get_theme_node();
-        const border = node.get_border_color(St.Side.TOP);
-        this.#ok('the theme draws the panel an edge of its own', border.alpha > 0,
-            `border alpha ${border.alpha}, width ${node.get_border_width(St.Side.TOP)}`);
-
-        // A frame that holds the keyboard wears the theme's focus ring for as
-        // long as it is open, which no shell surface does.
-        const focus = global.stage.get_key_focus();
-        this.#ok('the keyboard is on the action, not on the frame',
-            focus instanceof St.Button && focus.label === 'Stop',
-            `focus is ${focus?.constructor?.name} "${focus?.label ?? focus?.style_class}"`);
-    }
-
-    // An extension that restyles the shell's surfaces paints every notification
-    // with `!important`, the one inside the panel included, and the shell loads
-    // its stylesheet the way this one is loaded here.
-    async #checkOneSurface() {
-        const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
-        const restyle = this.dir.get_child('restyle.css');
-        const [notification] =
-            this.#descendants(this.#card(), actor => actor.style_class === 'message');
-
-        Main.layoutManager.uiGroup.add_style_class_name('probe-restyled');
-        theme.load_stylesheet(restyle);
-        await this.#settle();
-        const node = notification.get_theme_node();
-        const background = node.get_background_color();
-        const border = node.get_border_width(St.Side.TOP);
-        const shadow = node.get_box_shadow();
-        this.#ok('no stylesheet gives the notification inside the panel a surface of its own',
-            background.alpha === 0 && border === 0 && shadow === null,
-            `background alpha ${background.alpha}, border ${border}px, ` +
-                `${shadow === null ? 'no shadow' : 'a shadow'}`);
-
-        theme.unload_stylesheet(restyle);
-        Main.layoutManager.uiGroup.remove_style_class_name('probe-restyled');
-        await this.#settle();
-    }
-
-    // A button can be hit-tested correctly, wired correctly, and still do
-    // nothing when clicked, because something above it consumed the press and
-    // cancelled its gesture.
-    async #checkButtons(fired) {
-        const buttons = this.#buttons();
-        this.#ok('the panel has its three actions', buttons.length === 3,
-            `found ${buttons.map(button => button.label).join(', ') || 'none'}`);
-
-        // Nothing here measures the buttons. They are the shell's own
-        // notification buttons and their size is the installed theme's answer,
-        // so a number checked here would be a number Murmur had to set.
-        for (const button of buttons) {
-            const name = button.label ?? button.accessible_name ?? '?';
-            const [x, y] = this.#centre(button);
-
-            const hit = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
-            this.#ok(`"${name}" is what the pointer would hit`,
-                hit === button || button.contains(hit),
-                `hit ${hit?.constructor?.name}`);
-
-            const before = fired.length;
-            const collapsedBefore = this.#panel.collapsed;
-            const {hovered, pressed} = await this.#click(x, y, button);
-
-            // Without this the check above can pass on a click that never
-            // happened.
-            this.#ok(`"${name}" takes the press`, hovered === true && pressed === true,
-                `hover=${hovered} pressed=${pressed}`);
-            this.#ok(`clicking "${name}" does something`,
-                fired.length > before || this.#panel.collapsed !== collapsedBefore);
-
-            if (this.#panel.collapsed)
-                this.#panel.expand();
-        }
-    }
-
-    async #checkKeyboard() {
-        this.#panel.expand();
-        await this.#settle();
-        this.#ok('an open panel holds the keyboard', this.#holdsKeyboard());
-
-        this.#panel.releaseKeyboard();
-        await this.#settle();
-        this.#ok('a panel that loses the keyboard collapses', this.#panel.collapsed);
-
-        this.#panel.expand();
-        await this.#settle();
-        this.#ok('opening it takes the keyboard back',
-            this.#holdsKeyboard() && !this.#panel.collapsed);
-
-        // What pressing Super does: the shell takes the keyboard for the
-        // overview. Anything modal in the shell arrives here the same way.
-        const grab = Main.pushModal(global.stage);
-        await this.#settle();
-        this.#ok('the shell taking the keyboard collapses the panel',
-            this.#panel.collapsed);
-
-        Main.popModal(grab);
-        await this.#settle();
-        this.#ok('a collapsed panel is not handed the keyboard back',
-            !this.#holdsKeyboard(),
-            'it would swallow Enter while invisible');
-    }
-
-    async #checkCollapse() {
-        this.#panel.expand();
-        await this.#settle();
-
-        const window = await this.#openWindow();
-        this.#ok('a window can be opened to test against', window !== null,
-            this.#app
-                ? `${this.#app.get_id()} opened no focused window`
-                : `none of ${CLIENT_APPS.join(', ')} is installed system-wide`);
-        if (!window)
+    async #checkBubble(Bubble) {
+        const body = await this.#newBubble(Bubble, 'bottom');
+        this.#ok('a bubble reaches the screen', body?.mapped === true);
+        if (!body)
             return;
 
-        this.#ok('a window coming forward collapses the panel', this.#panel.collapsed);
+        // Read from the theme rather than from a screenshot, because whether a
+        // surface shows depends on the wallpaper.
+        const background = body.get_theme_node().get_background_color();
+        this.#ok('the theme draws the bubble a surface of its own', background.alpha > 0,
+            `background alpha ${background.alpha}`);
 
-        this.#panel.expand();
+        const reactive = [body.get_parent(), ...this.#descendants(body, () => true)]
+            .filter(actor => actor.reactive);
+        this.#ok('nothing in the bubble takes a click', reactive.length === 0,
+            reactive.map(actor => actor.constructor.name).join(', '));
+        this.#ok('the bubble takes no keyboard', global.stage.get_key_focus() === null);
+
+        const waveform = this.#part(body, 'murmur-waveform');
+        const [width, height] = waveform?.get_transformed_size() ?? [0, 0];
+        this.#ok('the bubble listens with a waveform', waveform?.visible === true &&
+            width > 0 && height > 0, `${width}x${height}`);
+        this.#ok('the bubble shows no countdown', this.#texts(body).every(text => !/\d:\d\d/.test(text)),
+            JSON.stringify(this.#texts(body)));
+
+        const [spinner] = this.#descendants(body, actor => actor instanceof Spinner);
+        this.#bubble.transcribing();
         await this.#settle();
-        this.#ok('the panel can be brought back',
-            !this.#panel.collapsed && this.#holdsKeyboard());
+        this.#ok('a bubble transcribing shows a spinner in place of the waveform',
+            waveform?.visible === false && spinner?.visible === true);
 
-        // The middle of the window, which is its document or its terminal: a
-        // corner is the header bar, where a click can hit a button and open
-        // something this is not testing.
-        const frame = window.get_frame_rect();
-        await this.#click(frame.x + frame.width / 2, frame.y + frame.height / 2);
-        this.#ok('clicking the already focused window releases the keyboard',
-            !this.#holdsKeyboard());
-        this.#ok('clicking the already focused window collapses the panel',
-            this.#panel.collapsed);
+        this.#bubble.showResult('Copied to the clipboard');
+        await this.#settle();
+        this.#ok('the bubble says where the words went',
+            this.#texts(body).includes('Copied to the clipboard') && spinner?.visible === false,
+            JSON.stringify(this.#texts(body)));
+        this.#ok('the bubble goes by itself once it has said so',
+            await this.#until(() => this.#body() === null, 30));
+
+        this.#bubble.destroy();
+        this.#bubble.destroy();
+        this.#bubble = null;
+        this.#ok('destroying a bubble twice leaves nothing', this.#body() === null);
     }
 
-    async #checkPlacement(MurmurPanel) {
+    // A virtual pointer warped somewhere delivers no motion, which is a pointer
+    // resting where it was.
+    async #checkNear(Bubble) {
+        const measured = await this.#newBubble(Bubble, 'bottom');
+        if (!measured) {
+            this.#fail('a bubble to measure', 'none appeared');
+            return;
+        }
+        const [x, y] = this.#centre(measured);
+        this.#dropBubble();
+        await this.#point(x, y);
+        await this.#settle();
+
+        const body = await this.#newBubble(Bubble, 'bottom');
+        this.#ok('a pointer resting where the bubble appears leaves it shown',
+            this.#opacity() === 255, `opacity ${this.#opacity()}`);
+
+        await this.#move(x + 4, y);
+        this.#ok('a pointer moving over the bubble hides it',
+            await this.#until(() => this.#opacity() === 0), `opacity ${this.#opacity()}`);
+
+        await this.#move(x, y - 300);
+        this.#ok('a pointer moving away brings it back',
+            await this.#until(() => this.#opacity() === 255), `opacity ${this.#opacity()}`);
+
+        const [, top] = body.get_transformed_position();
+        await this.#move(x, top - 16);
+        this.#ok('a pointer moving near the bubble hides it too',
+            await this.#until(() => this.#opacity() === 0), `opacity ${this.#opacity()}`);
+
+        await this.#move(x, y - 300);
+        await this.#until(() => this.#opacity() === 255);
+        this.#dropBubble();
+    }
+
+    async #checkWords(Bubble) {
+        const body = await this.#newBubble(Bubble, 'bottom');
+        const waveform = this.#part(body, 'murmur-waveform');
+        const words = this.#part(body, 'murmur-words');
+        if (!body || !waveform || !words) {
+            this.#fail('a bubble with a waveform and words', 'not found');
+            return;
+        }
+        const size = () => body.get_transformed_size();
+        const bottom = () => body.get_transformed_position()[1] + size()[1];
+
+        const [, quiet] = size();
+        const quietBottom = bottom();
+        this.#ok('a bubble with no words shows none', !words.visible);
+
+        this.#bubble.words = 'the quick brown fox';
+        await this.#settle();
+        const [short, spoken] = size();
+        this.#ok('words grow the bubble by a line below the waveform',
+            words.visible && spoken > quiet &&
+                words.get_transformed_position()[1] > waveform.get_transformed_position()[1],
+            `${quiet}px to ${spoken}px`);
+        this.#ok('a bubble at the bottom grows upwards', Math.abs(bottom() - quietBottom) < 1,
+            `bottom ${quietBottom} to ${bottom()}`);
+
+        this.#bubble.words = `${'the quick brown fox jumps over the lazy dog. '.repeat(40)}the end`;
+        await this.#settle();
+        const [long, tall] = size();
+        const monitor = Main.layoutManager.monitors[0];
+        this.#ok('a long line stops at its width and stays one line',
+            long > short && long < monitor.width / 2 && Math.abs(tall - spoken) < 1,
+            `${short}px to ${long}px wide, ${spoken}px to ${tall}px tall`);
+        this.#ok('a long line is cut at its start, so the newest words show',
+            words.clutter_text.ellipsize === Pango.EllipsizeMode.START &&
+                words.clutter_text.get_layout().is_ellipsized());
+
+        this.#bubble.words = '';
+        await this.#settle();
+        this.#ok('no words take no room', !words.visible && Math.abs(size()[1] - quiet) < 1);
+        this.#dropBubble();
+    }
+
+    async #checkClickThrough(Bubble) {
+        if (!this.#client) {
+            this.#fail('a client is available to click through to', 'none opened');
+            return;
+        }
+        const body = await this.#newBubble(Bubble, 'bottom');
+        const [x, y] = this.#centre(body);
+        const frame = this.#client.get_frame_rect();
+        this.#client.move_frame(true,
+            Math.round(x - frame.width / 2), Math.round(y - frame.height / 2));
+        await this.#settle(600);
+        const moved = this.#client.get_frame_rect();
+        this.#ok('the window lies under the bubble',
+            x > moved.x && x < moved.x + moved.width && y > moved.y && y < moved.y + moved.height,
+            `window ${moved.x},${moved.y} ${moved.width}x${moved.height}, bubble at ${x},${y}`);
+
+        const hit = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
+        this.#ok('the pointer over the bubble would hit what is under it',
+            hit !== null && !body.get_parent().contains(hit), `hit ${hit?.constructor?.name}`);
+
+        global.display.unset_input_focus(global.get_current_time());
+        await this.#settle();
+        const unfocused = global.display.focus_window !== this.#client;
+        await this.#click(x, y);
+        this.#ok('a click on the bubble reaches the window under it',
+            unfocused && global.display.focus_window === this.#client,
+            `unfocused first: ${unfocused}, focused after: ${global.display.focus_window?.title}`);
+
+        this.#client.move_frame(true, frame.x, frame.y);
+        await this.#settle();
+        this.#dropBubble();
+    }
+
+    async #checkPlacement(Bubble) {
         const STRUT_HEIGHT = 40;
         const MARGIN_FLOOR = 40;
+        const TOP_REACH = 64;
         const monitor = Main.layoutManager.monitors[1];
         if (!monitor || !this.#client) {
             this.#fail('a second monitor and a client are available',
@@ -780,114 +782,164 @@ export default class Probe extends Extension {
                 workArea.height === monitor.height - STRUT_HEIGHT,
                 `work area ${workArea.height} of ${monitor.height}`);
 
-            this.#panel?.destroy();
-            this.#panel = new MurmurPanel();
-            this.#panel.transcript = 'placed where the work is';
-            await this.#settle(600);
-
-            const card = this.#card();
-            const [x, y] = card?.get_transformed_position() ?? [-1, -1];
-            const [, height] = card?.get_transformed_size() ?? [0, 0];
-
-            this.#ok('the panel opens on the focused window\'s monitor',
-                x >= monitor.x && x < monitor.x + monitor.width,
-                `card at x=${x}, monitor spans ${monitor.x}..${monitor.x + monitor.width}`);
-
+            const bottom = await this.#newBubble(Bubble, 'bottom');
+            const [, y] = bottom?.get_transformed_position() ?? [-1, -1];
+            const [, height] = bottom?.get_transformed_size() ?? [0, 0];
+            this.#ok('the bubble opens on the focused window\'s monitor',
+                this.#onMonitor(bottom, 1), `bubble at ${bottom?.get_transformed_position()}`);
             const gap = workArea.y + workArea.height - (y + height);
-            this.#ok('the panel clears what the second monitor reserves',
+            this.#ok('the bubble clears what the second monitor reserves',
                 gap >= MARGIN_FLOOR, `${gap}px above the work area's bottom`);
+
+            const top = await this.#newBubble(Bubble, 'top');
+            const [, topY] = top?.get_transformed_position() ?? [-1, -1];
+            this.#ok('a bubble at the top sits just below the top of the work area',
+                this.#onMonitor(top, 1) && topY >= workArea.y && topY < workArea.y + TOP_REACH,
+                `top at ${topY}, work area from ${workArea.y}`);
+
+            this.#client.move_to_monitor(0);
+            global.display.unset_input_focus(global.get_current_time());
+            this.#client.activate(global.get_current_time());
+            await this.#settle(800);
+            this.#ok('the bubble moves to the screen of the window that takes the focus',
+                this.#onMonitor(this.#body(), 0), `bubble at ${this.#body()?.get_transformed_position()}`);
         } finally {
+            this.#dropBubble();
             Main.layoutManager.removeChrome(dock);
             dock.destroy();
             await this.#settle(400);
         }
     }
 
-    async #checkCollapsedStart(MurmurPanel) {
-        this.#panel.destroy();
-        this.#panel = new MurmurPanel({collapsed: true});
-        this.#panel.transcript = 'started out of the way';
-        await this.#settle();
-
-        this.#ok('a collapsed start draws no panel', this.#card()?.mapped !== true);
-        this.#ok('a collapsed start takes no keyboard',
-            global.stage.get_key_focus() === null);
-
-        this.#panel.expand();
-        await this.#settle();
-        const card = this.#card();
-        this.#ok('the panel can be opened from collapsed', card?.mapped === true);
-        this.#ok('the panel is opaque once opened', card?.get_parent()?.opacity === 255,
-            `opacity=${card?.get_parent()?.opacity}`);
+    #menuLabels(pill) {
+        return this.#descendants(pill.menu.box, actor => actor instanceof St.Label)
+            .filter(label => label.get_parent()?.visible)
+            .map(label => label.text);
     }
 
-    async #checkTranscript(MurmurPanel) {
-        this.#panel.destroy();
-        this.#panel = new MurmurPanel();
-        this.#panel.transcript = '';
-        await this.#settle(400);
-
-        this.#ok('an unspoken transcript takes no room',
-            this.#transcriptHeight() === 0, `${this.#transcriptHeight()}px of transcription`);
-
-        this.#panel.transcript = 'the quick brown fox';
-        await this.#settle(300);
-        const spoken = this.#transcriptHeight();
-        this.#ok('a spoken word opens the transcript', spoken > 0, `${spoken}px`);
-
-        this.#panel.transcript = 'the quick brown fox jumps over the lazy dog. '.repeat(40);
-        await this.#settle(400);
-        const long = this.#transcriptHeight();
-        this.#ok('a long transcript stops at its cap', long > spoken && long <= 8 * spoken,
-            `${long}px from ${spoken}px`);
-
-        this.#panel.destination = {app: 'Text Editor', kind: 'field', password: false};
-        await this.#settle(200);
-        const withField = this.#buttons().filter(button => button.visible).length;
-        this.#panel.destination = {kind: 'clipboard'};
-        await this.#settle(200);
-        const withClipboard = this.#buttons().filter(button => button.visible).length;
-        this.#ok('copying is offered for a field and not for the clipboard',
-            withField === 3 && withClipboard === 2,
-            `${withField} with a field, ${withClipboard} with none`);
+    async #openMenu(pill) {
+        if (!pill.menu.isOpen) {
+            const [x, y] = this.#centre(pill);
+            await this.#click(x, y);
+        }
+        return pill.menu.isOpen;
     }
 
-    #transcriptHeight() {
-        const [scroll] = this.#descendants(
-            this.#card() ?? Main.layoutManager.uiGroup,
-            actor => actor.style_class?.includes('murmur-transcript') ?? false);
-        if (!scroll?.visible)
-            return 0;
-        const [, height] = scroll.get_transformed_size();
-        return height;
+    async #clickItem(pill, text) {
+        const [label] = this.#descendants(pill.menu.box,
+            actor => actor instanceof St.Label && actor.text === text);
+        if (!label)
+            return;
+        const [x, y] = this.#centre(label.get_parent());
+        await this.#click(x, y);
     }
 
-    async #checkTeardown(DictationIndicator) {
+    async #checkIndicator(DictationIndicator) {
         const indicator = new DictationIndicator();
-        indicator.countdown = '9:41';
+        const fired = [];
+        indicator.onAction = action => fired.push(action);
+        indicator.destination = FIELD;
         await this.#settle();
         const pill = Main.panel.statusArea['murmur-dictation'];
         this.#ok('the indicator reaches the top bar', pill !== undefined);
+        if (!pill) {
+            indicator.destroy();
+            return;
+        }
+        this.#ok('the indicator shows no countdown', this.#texts(pill).length === 0,
+            JSON.stringify(this.#texts(pill)));
 
-        let toggled = false;
-        indicator.onToggle = () => {
-            toggled = true;
-        };
-        if (pill) {
-            const [x, y] = this.#centre(pill);
-            await this.#click(x, y);
-            this.#ok('clicking the indicator asks for the panel back', toggled);
+        this.#ok('clicking the indicator opens its menu', await this.#openMenu(pill));
+        this.#ok('the menu stops, copies and cancels while a field is focused',
+            this.#menuLabels(pill).join() === 'Stop,Stop and copy,Cancel',
+            JSON.stringify(this.#menuLabels(pill)));
+
+        for (const [text, action] of [['Stop', 'stop'], ['Stop and copy', 'copy'], ['Cancel', 'cancel']]) {
+            await this.#openMenu(pill);
+            await this.#clickItem(pill, text);
+            this.#ok(`${text} does what it says`, fired.at(-1) === action && !pill.menu.isOpen,
+                JSON.stringify(fired));
         }
 
-        indicator.destroy();
-        this.#panel.destroy();
-        this.#panel.destroy();
-        this.#panel = null;
-        await this.#settle();
+        // Cancelling ends the dictation, and the indicator with it, from
+        // inside the menu's own click.
+        indicator.onAction = action => {
+            fired.push(action);
+            if (action === 'cancel')
+                indicator.destroy();
+        };
+        await this.#openMenu(pill);
+        await this.#clickItem(pill, 'Cancel');
+        this.#ok('cancelling from the menu takes the indicator and its grab away',
+            Main.panel.statusArea['murmur-dictation'] === undefined &&
+                global.stage.get_grab_actor() === null);
 
-        this.#ok('nothing of the panel is left', this.#card() === null);
+        const second = new DictationIndicator();
+        second.destination = FIELD;
+        await this.#settle();
+        await this.#checkIndicatorStates(second, Main.panel.statusArea['murmur-dictation']);
+    }
+
+    async #checkIndicatorStates(indicator, pill) {
+        indicator.destination = {kind: 'clipboard'};
+        await this.#openMenu(pill);
+        this.#ok('copying is offered for a field and not for the clipboard',
+            this.#menuLabels(pill).join() === 'Stop,Cancel', JSON.stringify(this.#menuLabels(pill)));
+
+        indicator.transcribing();
+        await this.#settle();
+        this.#ok('a dictation that stops closes its menu', !pill.menu.isOpen);
+        await this.#openMenu(pill);
+        this.#ok('a dictation being transcribed can only be cancelled',
+            this.#menuLabels(pill).join() === 'Cancel', JSON.stringify(this.#menuLabels(pill)));
+        pill.menu.close();
+
+        indicator.destroy();
+        await this.#settle();
         this.#ok('nothing of the indicator is left',
             Main.panel.statusArea['murmur-dictation'] === undefined);
+    }
+
+    // A menu holds the keyboard while it is open, and the window loses its
+    // text input with it.
+    async #checkMenuDestination(DictationIndicator, FocusTracker) {
+        if (!this.#client) {
+            this.#fail('a client is available to read a destination from', 'none opened');
+            return;
+        }
+        this.#client.activate(global.get_current_time());
+        await this.#settle(800);
+
+        const tracker = new FocusTracker();
+        const indicator = new DictationIndicator();
+        indicator.destination = tracker.current();
+        tracker.onChanged = () => {
+            indicator.destination = tracker.current();
+        };
+        await this.#settle();
+        const pill = Main.panel.statusArea['murmur-dictation'];
+        const state = () => {
+            const focus = Main.inputMethod.currentFocus;
+            return `currentFocus=${focus !== null} isFocused=${focus?.is_focused()} ` +
+                `reads ${tracker.current().kind}`;
+        };
+
+        try {
+            this.#ok('a focused text field reads as a field',
+                tracker.current().kind === 'field', state());
+
+            await this.#openMenu(pill);
+            await this.#settle(500);
+            this.#ok('an open menu keeps the field it saw before it opened',
+                pill.menu.isOpen && indicator.destination.kind === 'field', state());
+
+            await this.#clickItem(pill, 'Stop');
+            this.#ok('the field is the destination again once the menu closes',
+                await this.#until(() => tracker.current().kind === 'field'), state());
+        } finally {
+            tracker.destroy();
+            indicator.destroy();
+        }
     }
 
     async #checkRecordingPill(RecordingIndicator) {

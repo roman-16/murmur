@@ -1,4 +1,4 @@
-import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
@@ -7,30 +7,26 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const MURMUR_UUID = 'murmur@roman-16.github.io';
 const POLL_MS = 250;
-const STEP_US = 20000;
 const LEAD_MS = 2000;
 const RECORD_MS = 4500;
 const INSERT_MS = 2500;
 
 export default class DemoDriver extends Extension {
-    #device = null;
     #overviewId = 0;
     #timeouts = [];
+    #voice = null;
 
     enable() {
         // The session opens in the overview and returns to it whenever a window
         // closes, which is not what the take should show.
         this.#overviewId = Main.overview.connect('showing', () => Main.overview.hide());
 
-        this.#device = global.stage.context.get_backend()
-            .get_default_seat()
-            .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-
         this.#whenStaged(() => {
             this.#mark('DEMO_READY_FILE');
             this.#whenRecording(() => this.#at(LEAD_MS, () => {
+                this.#speak();
                 this.#dictate();
-                this.#at(RECORD_MS, () => this.#tap(Clutter.KEY_Return));
+                this.#at(RECORD_MS, () => this.#dictate());
                 this.#at(RECORD_MS + INSERT_MS, () => this.#mark('DEMO_DONE_FILE'));
             }));
         });
@@ -44,7 +40,8 @@ export default class DemoDriver extends Extension {
         for (const id of this.#timeouts)
             GLib.source_remove(id);
         this.#timeouts = [];
-        this.#device = null;
+        this.#voice?.force_exit();
+        this.#voice = null;
     }
 
     #whenRecording(action) {
@@ -85,9 +82,20 @@ export default class DemoDriver extends Extension {
         this.#timeouts.push(id);
     }
 
+    #speak() {
+        const voice = GLib.getenv('DEMO_VOICE');
+        const target = GLib.getenv('DEMO_VOICE_TARGET');
+        if (!voice || !target) {
+            console.error('demo driver: no voice to play');
+            return;
+        }
+        this.#voice = Gio.Subprocess.new(
+            ['pw-cat', '--playback', '--target', target, voice], Gio.SubprocessFlags.NONE);
+    }
+
     // A virtual keyboard cannot reach a compositor keybinding while a client
-    // window holds the focus, so the take starts at the entry point the
-    // shortcut would have called.
+    // window holds the focus, so the take starts and stops at the entry point
+    // the shortcut would have called.
     #dictate() {
         const murmur = Main.extensionManager.lookup(MURMUR_UUID)?.stateObj;
         if (!murmur) {
@@ -95,24 +103,6 @@ export default class DemoDriver extends Extension {
             return;
         }
         murmur.dictate().catch(error => console.error(`demo driver: ${error}`));
-    }
-
-    // Each event needs its own, later timestamp: sent all at once, a modifier
-    // and its key read as two separate presses, and a lone Super opens the
-    // overview instead of reaching the shortcut.
-    #tap(keyval, modifier) {
-        let time = GLib.get_monotonic_time();
-        const press = (value, state) => {
-            time += STEP_US;
-            this.#device.notify_keyval(time, value, state);
-        };
-
-        if (modifier)
-            press(modifier, Clutter.KeyState.PRESSED);
-        press(keyval, Clutter.KeyState.PRESSED);
-        press(keyval, Clutter.KeyState.RELEASED);
-        if (modifier)
-            press(modifier, Clutter.KeyState.RELEASED);
     }
 
     #mark(variable) {

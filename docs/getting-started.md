@@ -24,49 +24,45 @@ Nothing else has to be configured before the first dictation or the first record
 ## Dictate
 
 1. Put the cursor where the words should land, in any application.
-2. Press **Super+Space**. A panel appears at the bottom of the screen you are working on and Murmur starts listening.
-3. Speak. With Grok the transcription appears in the panel while you are still talking; with Mistral or OpenRouter it arrives when you stop.
-4. Press **Enter** (or Super+Space again). The panel closes and the text is inserted.
+2. Press **Super+Space**. A small bubble appears at the bottom of the screen you are working on, with a waveform that moves as Murmur hears you.
+3. Speak. With Grok, and with a model on this computer that streams, the newest words appear under the waveform while you are still talking; with Mistral or OpenRouter they arrive when you stop.
+4. Press **Super+Space** again. The bubble turns into a spinner until the words arrive, then goes, and the text is inserted.
 
 For a few words, hold **Super+Space** while you speak and let go: steps 2 to 4 in one.
 
-## The keys
+## Stop, copy or cancel
 
 | Key | What it does |
 | --- | --- |
-| **Super+Space** | Starts the dictation, and ends it the same way Enter does. Held while you speak, ends it when you let go. Works whatever is focused |
-| **Enter** | Stops and delivers the transcription to the destination the panel names |
-| **Ctrl+Enter** | Stops and copies to the clipboard, whatever the panel says it would do |
-| **Esc** | Cancels. Nothing is inserted, nothing is copied |
+| **Super+Space** | Starts a dictation, and stops it and delivers the transcription. Held while you speak, stops it when you let go. Works whatever is focused |
 
-All of those except **Super+Space** reach the panel while it is on screen, which is exactly while it holds the keyboard. See [Keeping your hands free](#keeping-your-hands-free).
+The red indicator in the top bar opens a menu:
 
-The keyboard starts on **Stop**, which is why `Enter` delivers. `Tab` moves it along the panel's buttons, and `Enter` or `Space` presses the one it is on.
+| Item | What it does |
+| --- | --- |
+| **Stop** | Stops and delivers the transcription, the same as **Super+Space** |
+| **Stop and copy** | Stops and copies to the clipboard instead. Offered while a text field is focused |
+| **Cancel** | Nothing is inserted, nothing is copied |
 
-## Keeping your hands free
+Once you have stopped and the words are on their way, the menu holds **Cancel** alone. Like every menu in the top bar, it has the keyboard while it is open, so **Super+Space** waits until it closes.
 
-The panel takes nothing over. While it is listening you can click into another window, scroll, and carry on working; the microphone keeps running.
+## The bubble
 
-There is one rule, and everything else follows from it: **the panel is on screen exactly while it has your keyboard.**
+The bubble takes nothing over. It never has your keyboard, and a click on it goes to whatever is underneath, so while it listens you can click into another window, type, scroll and carry on working; the microphone keeps running.
 
-- **It opens with the keyboard**, so `Enter`, `Ctrl+Enter` and `Esc` work straight away.
-- **It opens where you are.** With more than one monitor, the panel appears on the one whose window has focus, and on the pointer's when nothing is focused. Move screens and bring it back, and it comes back on the new one.
-- **Look anywhere else and it collapses.** Click another window, click the window you were already in, press `Super` for the overview, alt-tab: the keyboard goes back where you sent it and the panel gets out of the way rather than sitting there swallowing keys.
-- **The dictation carries on.** A red indicator with the countdown stays in the top bar; click or tap it to bring the panel back, keyboard and all.
-- **Super+Space always stops**, collapsed or not.
-
-So the panel is never in a state where it is visible but ignoring you, and your keystrokes only ever go to one place.
-
-If you would rather nothing appeared over your work at all, turn off **Show the panel when a dictation starts** in the preferences. A dictation then begins collapsed: just the indicator in the top bar, and the panel when you ask for it.
+- **It opens where you are.** With more than one monitor, the bubble appears on the one whose window has focus, and on the pointer's when nothing is focused. Focus a window on another screen and it moves there.
+- **It gets out of the way.** Move the pointer near it and it fades out, so you can see and click what is behind it; move away and it is back. If the pointer was already resting there when the dictation started, it stays until you move the pointer.
+- **It stays for the whole dictation.** There is nothing to close: it goes when the words are in.
+- **It can sit at the top.** **Bubble position** in the preferences puts it just below the top bar instead.
 
 ## Where the words go
 
-Murmur asks the question when you stop, and the panel names the answer above the transcription the whole time you are speaking.
+Murmur asks the question when you stop.
 
-- **A text field is focused.** It reads *Types into Text Editor*, naming the application, and `Enter` puts the transcription there. **Copy** is there too, for the times the words belong on the clipboard instead.
-- **Nothing can take text.** It reads *Copies to the clipboard*, `Enter` copies, and the panel confirms it before closing. **Copy** is not offered, because it is what stopping already does.
+- **A text field is focused.** The transcription is typed into it.
+- **Nothing can take text.** It goes to the clipboard, and the bubble says *Copied to the clipboard* before it goes.
 
-Because the answer is read at the end rather than the start, you can press the shortcut anywhere, start talking, and click into the field you actually want while you speak. `Ctrl+Enter` sends the words to the clipboard instead whenever you would rather keep them than place them. [Where the text goes](text-insertion.md) explains how the decision is made and which applications are recognised.
+Because the answer is read at the end rather than the start, you can press the shortcut anywhere, start talking, and click into the field you actually want while you speak. **Stop and copy** sends the words to the clipboard instead whenever you would rather keep them than place them. [Where the text goes](text-insertion.md) explains how the decision is made and which applications are recognised.
 
 ## Look back at what you said
 
@@ -88,9 +84,9 @@ In the preferences, click the shortcut next to **Dictation shortcut** or **Recor
 Two settings end a dictation without you pressing anything:
 
 - **Stop after silence** ends it after a number of seconds without speech. Off by default.
-- **Maximum dictation time** ends it after ten minutes, so a forgotten dictation cannot run forever. The countdown is in the panel and in the top-bar indicator. Mistral and OpenRouter hold this to ten minutes, which is as much as they take in one go; with Grok it goes as high as you like.
+- **Maximum dictation time** ends it after ten minutes, so a forgotten dictation cannot run forever. It is a safety net rather than a timer, so it shows no countdown. Mistral and OpenRouter hold this to ten minutes, which is as much as they take in one go; with Grok it goes as high as you like.
 
-Both deliver the transcription exactly as `Enter` would. See [Configuration](configuration.md).
+Both deliver the transcription exactly as **Super+Space** would. See [Configuration](configuration.md).
 
 A transcription is always one line, so a list the model makes arrives inline, and nothing Murmur types is ever an `Enter`: dictating into a chat box sends nothing until you press it yourself.
 

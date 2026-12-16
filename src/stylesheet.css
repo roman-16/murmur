@@ -1,49 +1,29 @@
-/* The panel is a popover with the shell's own notification card in it, which is
-   what the notification list is when it holds one message: `popup-menu-content`
-   for the frame, because a surface that floats over a window has to carry an
-   edge and that is the class every theme gives one; `message`, `message-header`,
-   `message-title`, `slider` and `notification-button` for what sits inside it.
-   Its colours, corners, borders, shadows, fonts and button states are therefore
-   whichever theme, accent colour and contrast setting is installed, down to the
-   light and dark variants.
+/* The bubble is the shell's OSD, the pill the volume shows in, and the recording
+   pill's menu is the shell's own popup menu, so their colours, corners, borders,
+   shadows, fonts and padding are whichever theme, accent colour and contrast
+   setting is installed.
 
    A declaration in an extension's stylesheet outranks a theme's, `!important`
    included, so anything written here is out of the theme's reach for good. What
    is left is the geometry no theme has an opinion about. */
 
-/* The shell leaves 6px of the header to a close button. This card is cancelled
-   from its buttons rather than dismissed, so the space goes back and the
-   countdown ends where the text below it does. In pixels, because the padding
-   it restores is in pixels. */
-.murmur-header {
-  padding: 0 6px;
+.murmur-bubble {
+  spacing: 4px;
+}
+
+.murmur-bubble-top {
+  margin-top: 1em;
 }
 
 .murmur-level {
   width: 6em;
 }
 
-/* One surface rather than two. The notification inside the frame is what shapes
-   the contents; the frame is what the theme dresses, so the panel is the colour
-   a menu is. Cards are raised where a list has several of them to separate.
-
-   Between two extensions `!important` decides, then the more specific
-   selector, then whichever loaded last, and an extension that restyles the
-   shell's surfaces paints every notification with it. Out of every
-   stylesheet's reach, then, and not only the theme's. */
-.popup-menu-content.murmur-panel .message {
-  background: none !important;
-  border: none !important;
-  box-shadow: none !important;
+.murmur-waveform {
+  height: 1.5em;
+  width: 6em;
 }
 
-.murmur-panel {
-  margin-bottom: 4em;
-  width: 34em;
-}
-
-/* Four lines of transcription, the newest at the bottom. */
-.murmur-transcript {
-  -st-vfade-offset: 1em;
-  max-height: 5.5em;
+.murmur-words {
+  max-width: 12em;
 }

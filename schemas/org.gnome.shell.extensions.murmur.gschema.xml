@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
+  <enum id="org.gnome.shell.extensions.murmur.bubble-position">
+    <value nick="bottom" value="0"/>
+    <value nick="top" value="1"/>
+  </enum>
   <enum id="org.gnome.shell.extensions.murmur.media">
     <value nick="keep-playing" value="0"/>
     <value nick="pause" value="1"/>
@@ -12,6 +16,11 @@
     <value nick="xai" value="3"/>
   </enum>
   <schema id="org.gnome.shell.extensions.murmur" path="/org/gnome/shell/extensions/murmur/">
+    <key name="bubble-position" enum="org.gnome.shell.extensions.murmur.bubble-position">
+      <default>'bottom'</default>
+      <summary>Bubble position</summary>
+      <description>Where the bubble a dictation shows sits on the screen you are working on: bottom, where GNOME shows the volume, or top, below the top bar. A change applies from the next dictation.</description>
+    </key>
     <key name="interrupted-recording" type="(sxx)">
       <default>('', 0, 0)</default>
       <summary>Interrupted recording</summary>
@@ -84,11 +93,6 @@
       <default>true</default>
       <summary>Remember what I dictate</summary>
       <description>Whether the text of a finished dictation is kept on disk, as history.jsonl in the extension's own directory under XDG_STATE_HOME, to be read back and copied from the History page. A field the application reports as a password is never kept.</description>
-    </key>
-    <key name="show-panel-on-start" type="b">
-      <default>true</default>
-      <summary>Show the panel when a dictation starts</summary>
-      <description>Whether a dictation opens the panel, which then holds the keyboard so that Enter, Ctrl+Enter and Esc control it. When off, a dictation starts collapsed to the indicator in the top bar and nothing is drawn over your work.</description>
     </key>
     <key name="silence-timeout-seconds" type="i">
       <default>0</default>

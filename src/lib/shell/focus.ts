@@ -62,9 +62,8 @@ export class FocusTracker {
         }
     }
 
-    // Read when it matters rather than remembered from the start: the panel
-    // never takes a client's text-input focus away, so this stays true for the
-    // whole dictation however much the user clicks around.
+    // Read when it matters rather than remembered from the start, so the field
+    // clicked into while speaking is the one that gets the words.
     current(): Destination {
         const field = focusedInputMethod() || this.#ibusFocused;
         return field

@@ -10,7 +10,7 @@ import {meterFromDecibels, Microphone} from './audio.js';
 
 // The microphone is stopped the moment the user is, and this is how long it then
 // has to hand over what it had already heard before the dictation counts as
-// spoken - so that a microphone which never reaches its end cannot hang a panel.
+// spoken - so that a microphone which never reaches its end cannot hang a dictation.
 const DRAIN_TIMEOUT_MS = 1000;
 const SILENCE_RMS = 0.01;
 

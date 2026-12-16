@@ -67,7 +67,7 @@ const NO_DEVICE = 'no target node available';
 // default output, and follows it when the default changes.
 const SOURCES: Record<Source, string> = {
     desktop: capture('desktop', `${MOVABLE},stream.capture.sink=true`),
-    microphone: capture('microphone', MOVABLE),
+    microphone: capture('microphone', microphoneProperties()),
 };
 
 const MISSING: Record<Source, string> = {
@@ -600,6 +600,11 @@ class Pipeline {
 
 function capture(source: Source, properties: string): string {
     return `${CAPTURE} name=${captureName(source)} stream-properties="${properties}"`;
+}
+
+function microphoneProperties(): string {
+    const target = GLib.getenv('MURMUR_MICROPHONE');
+    return target ? `${MOVABLE},target.object=${target}` : MOVABLE;
 }
 
 function captureName(source: Source): string {

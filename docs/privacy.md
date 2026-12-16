@@ -56,7 +56,7 @@ Three things are worth knowing about it:
 
 - **It is plain text with no encryption**, readable by anything running as you, exactly like your API key. That is the same platform limit: extensions have no keyring.
 - **A password field is never kept**, when the application says it is one. Wayland applications announce it and are honoured; XWayland applications announce nothing at all, so a password dictated into one would be kept.
-- **A cancelled dictation is never kept.** `Esc` stores nothing, and neither does a dictation that transcribed nothing.
+- **A cancelled dictation is never kept.** **Cancel** stores nothing, and neither does a dictation that transcribed nothing.
 
 A recording is not part of the history. Its files are its record, and deleting them is the whole of forgetting it: the note of what was around it goes with its audio.
 
@@ -68,7 +68,7 @@ An API key in dconf is the same protection GNOME gives every other setting, whic
 
 ## The clipboard
 
-When there is no text field to insert into, the transcription is placed on the clipboard, which replaces whatever was there. The panel names that destination while you speak and confirms it before closing. If you use a clipboard manager, the transcription lands in its history like anything else you copy. A recording's transcript never reaches the clipboard: **Copy path** on its notification copies where it is saved, not what it says.
+When there is no text field to insert into, the transcription is placed on the clipboard, which replaces whatever was there. The bubble says so before it goes. If you use a clipboard manager, the transcription lands in its history like anything else you copy. A recording's transcript never reaches the clipboard: **Copy path** on its notification copies where it is saved, not what it says.
 
 Passwords dictated into a password field are typed, never copied. See [Where the text goes](text-insertion.md).
 

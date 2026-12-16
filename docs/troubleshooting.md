@@ -46,7 +46,7 @@ The slug under **Model** is not one OpenRouter serves, which happens to a model 
 
 Murmur hears through GStreamer, inside the shell, and needs its base and good plugins and PipeWire's GStreamer plugin. The message names the element that is missing and what provides it; [Installation](installation.md#requirements) lists the package names. Install it, log out and back in, and try again.
 
-## The panel opens but no text appears
+## The bubble appears but no text arrives
 
 - **Check the microphone.** *Settings → Sound → Input* should show the level moving while you speak. Murmur listens to the default input device.
 - **Check the key.** A key that is invalid, expired or out of quota surfaces as an error notification carrying the service's own words - Mistral says *Invalid API Key*. xAI turns a key away before a dictation's connection opens, so what reaches you is its status instead: *the service refused the connection (400 Bad Request)* means the key is not one xAI knows.
@@ -56,9 +56,7 @@ Murmur hears through GStreamer, inside the shell, and needs its base and good pl
 
 ## It copied to the clipboard when I expected typing
 
-Murmur did not see a focused text field **at the moment you stopped**. Either nothing was focused, or the application does not report its fields to the compositor. The panel names the destination while you speak, so this is visible before you stop.
-
-One case worth knowing: if you left the dictation panel holding the keyboard and never clicked into a field, whatever was focused when you pressed the shortcut is still the destination. Clicking the desktop, or closing the window you were in, leaves nothing to type into.
+Murmur did not see a focused text field **at the moment you stopped**. Either nothing was focused, or the application does not report its fields to the compositor. Clicking the desktop while you speak, or closing the window you were in, leaves nothing to type into.
 
 - To find out whether the application reports at all, turn on *Settings → Accessibility → Screen Keyboard* and click into the field. If GNOME's own keyboard does not appear either, the application is not reporting, and Murmur cannot know.
 - Electron applications under XWayland are the usual case. On NixOS, `NIXOS_OZONE_WL=1` moves them to Wayland; elsewhere `--ozone-platform-hint=auto` does the same.
@@ -67,13 +65,11 @@ See [Where the text goes](text-insertion.md).
 
 ## It typed into the wrong place
 
-The text goes wherever a text field is focused **when you stop**, which is what lets you click into the right field while speaking. It also means an application that takes focus by itself near the end can take the transcription. The panel names the destination the whole time; if it says the wrong thing, click into the field you want before stopping, or use `Ctrl+Enter` to copy instead.
+The text goes wherever a text field is focused **when you stop**, which is what lets you click into the right field while speaking. It also means an application that takes focus by itself near the end can take the transcription. Click into the field you want before stopping, or use **Stop and copy** in the indicator's menu to copy instead.
 
-## The panel disappeared while I was still dictating
+## The bubble disappeared while I was still dictating
 
-It collapsed, which it does the moment you look anywhere else: another window, the window you were already in, the overview, alt-tab. The panel is on screen exactly while it holds your keyboard, so that it is never both visible and ignoring you.
-
-The dictation is still running. The indicator with the countdown is in the top bar; click it to bring the panel back, or press the dictation shortcut to stop and deliver.
+It fades out while the pointer moves near it, so you can see and click what is behind it, and comes back once the pointer moves away. The dictation keeps running throughout, and the red indicator stays in the top bar.
 
 ## Characters are dropped, doubled or reordered
 
@@ -93,7 +89,7 @@ Wayland applications do not need dotool at all, so this row can be safely ignore
 
 - **Stop after silence** is set and the room is quiet enough to trigger it. Raise it, or set it to 0.
 - **Maximum dictation time** was reached. Ten minutes by default.
-- **The service transcribes only so much at a stretch.** Mistral and OpenRouter stop at ten minutes, so with either selected the countdown starts there whatever **Maximum dictation time** says.
+- **The service transcribes only so much at a stretch.** Mistral and OpenRouter stop at ten minutes, so with either selected a dictation ends there whatever **Maximum dictation time** says.
 - **The screen was locked.** A dictation ends there, since the focused field on the lock screen is the password.
 
 Each but the last delivers what was transcribed so far; nothing is thrown away.

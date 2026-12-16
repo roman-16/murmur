@@ -37,30 +37,27 @@
 
     <text x="80" y="262" font-size="31" fill="#CFCDE0">Speak into any text field in GNOME, or record everything you hear and say.</text>
 
-    <g transform="translate(80 318)">
-      <rect width="766" height="219" rx="24" fill="#1D1D22" stroke="#33333B" stroke-width="1.5"/>
-
-      <g transform="translate(27 26) scale(1.1)" fill="#9A9A9A">
-        <rect x="3" width="8" height="13" rx="4"/>
-        <path d="M 1 9 A 6 6 0 0 0 13 9" stroke="#9A9A9A" stroke-width="2" stroke-linecap="round" fill="none"/>
-        <rect x="6" y="15" width="2" height="4"/>
+    <g transform="translate(150 366)">
+      <rect width="626" height="124" rx="62" fill="#1D1D22" stroke="#33333B" stroke-width="1.5"/>
+      <g fill="#C2C2C8">
+        <rect x="220" y="40" width="6" height="8" rx="3"/>
+        <rect x="232" y="38" width="6" height="12" rx="3"/>
+        <rect x="244" y="34" width="6" height="20" rx="3"/>
+        <rect x="256" y="37" width="6" height="14" rx="3"/>
+        <rect x="268" y="30" width="6" height="28" rx="3"/>
+        <rect x="280" y="26" width="6" height="36" rx="3"/>
+        <rect x="292" y="32" width="6" height="24" rx="3"/>
+        <rect x="304" y="24" width="6" height="40" rx="3"/>
+        <rect x="316" y="28" width="6" height="32" rx="3"/>
+        <rect x="328" y="35" width="6" height="18" rx="3"/>
+        <rect x="340" y="31" width="6" height="26" rx="3"/>
+        <rect x="352" y="25" width="6" height="38" rx="3"/>
+        <rect x="364" y="33" width="6" height="22" rx="3"/>
+        <rect x="376" y="38" width="6" height="12" rx="3"/>
+        <rect x="388" y="36" width="6" height="16" rx="3"/>
+        <rect x="400" y="39" width="6" height="10" rx="3"/>
       </g>
-      <text x="60" y="44" font-size="22" font-weight="700" fill="#9A9A9A">Listening…</text>
-      <rect x="560" y="35" width="134" height="5" rx="2.5" fill="#34343B"/>
-      <rect x="560" y="35" width="82" height="5" rx="2.5" fill="#B8BDF8"/>
-      <text x="740" y="44" font-size="19" fill="#9A9A9A" text-anchor="end">9:58</text>
-
-      <text x="27" y="93" font-size="22" font-weight="700" fill="#E8E8EC">Types into Text Editor</text>
-      <text x="27" y="126" font-size="22" fill="#C2C2C8">Murmur types what I say straight into</text>
-
-      <g font-size="22" font-weight="700" fill="#D6D6DC" text-anchor="middle">
-        <rect x="24" y="148" width="249" height="46" rx="10" fill="#2F2F36"/>
-        <text x="148.5" y="179">Cancel</text>
-        <rect x="285" y="148" width="226" height="46" rx="10" fill="#2F2F36"/>
-        <text x="398" y="179">Copy</text>
-        <rect x="523" y="148" width="219" height="46" rx="10" fill="#2F2F36" stroke="#6E7BF2" stroke-width="3"/>
-        <text x="632.5" y="179">Stop</text>
-      </g>
+      <text x="313" y="98" font-size="24" font-weight="700" fill="#C2C2C8" text-anchor="middle">…Murmur types what I say straight into</text>
     </g>
 
     <g transform="translate(894 330)" font-size="21">

@@ -8,7 +8,7 @@ Push-to-talk dictation for GNOME on Wayland: TypeScript in `src/`, compiled to p
 | --- | --- | --- |
 | anything under `src/` or `engine/` | `just lint` | `oxlint`, `tsc --noEmit` against the GNOME Shell type definitions, the process boundary between the shell and the preferences, the changelog, and that a changed engine carries a version PyPI does not hold yet |
 | anything under `src/`, or `metadata.json` | `just review` | Shexli, the checker extensions.gnome.org prints above every review, on the built extension. It fails on any notice but the ones `scripts/review.ts` expects |
-| anything under `src/lib/shell/` | `just test-shell` | The panel, built inside a throwaway headless GNOME Shell and clicked with a real pointer. Takes about half a minute and touches nothing in the session |
+| anything under `src/lib/shell/` | `just test-shell` | The bubble and the pills, built inside a throwaway headless GNOME Shell and moved over and clicked with a real pointer. Takes about half a minute and touches nothing in the session |
 | `CHANGELOG.md`, `src/lib/transcript.ts`, `src/lib/context-log.ts`, `src/lib/transcription/engine-files.ts`, `src/lib/transcription/engine-protocol.ts`, or anything under `engine/` or `scripts/` | `just test` | The parser that decides what gets published, over its rules and the repository's own changelog, how a recording's pieces become a transcript, how what was around it is kept and written, what of the engine is left to download, and how the engine's speech, voices and answers become what Murmur reads |
 | `flake.nix`, `flake.release.json` or `flake.lock` | `nix build` | The release `flake.release.json` names installs on the locked nixpkgs in the layout GNOME Shell loads, and its engine answers through the store's Python and libraries |
 
@@ -43,6 +43,14 @@ The flake installs the release `flake.release.json` names, its zip and the engin
 
 The dictation shortcut tells a tap, which listens until stopped, from a hold of half a second or more, which stops on release, and has no setting for it: one shortcut serves both ways of dictating. The recording shortcut stays a toggle, since nobody holds a key through a call.
 
+## The bubble
+
+- It takes neither the keyboard nor a click, so a dictation never swallows input meant for a window; what controls a dictation lives in the indicator's menu.
+- It hides on pointer movement near it, never on where the pointer rests, so a dictation started with the pointer on that spot still shows it is listening.
+- It is the shell's OSD and as opaque as the theme draws it: translucency would be a colour Murmur declares.
+- It shows no countdown: **Maximum dictation time** is a safety net that ends a dictation silently.
+- A recording gets none: it runs through calls, often with the screen shared, and its pill in the top bar says it is running.
+
 ## Media while dictating
 
 - It acts on dictations only: a recording exists to capture what plays.
@@ -62,11 +70,9 @@ The dictation shortcut tells a tap, which listens until stopped, from a hold of 
 
 ## The demo
 
-`just demo` films a headless GNOME Shell and rewrites `assets/demo.webp`. Nothing has to stay visible and nobody has to be at the desktop, so run it when a change alters what a dictation looks like. Then check what came back: around 60 frames or more, the panel's countdown starting at the current **Maximum dictation time**, and a last frame with the sentence typed into the editor.
+`just demo` films a headless GNOME Shell and rewrites `assets/demo.webp`. Nothing has to stay visible and nobody has to be at the desktop, so run it when a change alters what a dictation looks like. Then check what came back: around 60 frames or more, the bubble with a moving waveform and the newest words under it, and a last frame with the sentence typed into the editor.
 
-With nobody logged in at the desktop PipeWire has no microphone, a headless run brings a silent stand-in, and the take's level stays flat where a take made at the desktop moves. Say which kind of take came back, so the user can decide whether it replaces the one in the README.
-
-`assets/social.svg`, the card a link to the repository shows, draws the panel by hand, so a change to what the panel looks like redraws it and `just social` renders `assets/social.png` again. GitHub has no API for the social preview: tell the user the PNG needs uploading under Settings → Social preview.
+`assets/social.svg`, the card a link to the repository shows, draws the bubble by hand, so a change to what the bubble looks like redraws it and `just social` renders `assets/social.png` again. GitHub has no API for the social preview: tell the user the PNG needs uploading under Settings → Social preview.
 
 ## The changelog is the release button
 

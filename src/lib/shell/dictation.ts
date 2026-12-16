@@ -6,15 +6,14 @@ import type {History} from '../history.js';
 import {Key, readDictationConfig} from '../settings.js';
 import type {Engine} from '../transcription/engine.js';
 import {setupNeeded} from '../transcription/setup.js';
+import {Bubble} from './bubble.js';
 import {copyText} from './clipboard.js';
-import {clock} from './clock.js';
-import {DictationIndicator} from './dictation-indicator.js';
+import {type DictationAction, DictationIndicator} from './dictation-indicator.js';
 import {type Destination, FocusTracker} from './focus.js';
 import {insertText, typingPace, type Pace} from './insertion.js';
 import {heldModifiers, untilModifiers} from './keys.js';
 import {notify} from './notify.js';
 import {MediaQuieter} from './media-quieter.js';
-import {MurmurPanel, type PanelAction} from './panel.js';
 import {Session} from './session.js';
 import type {SetupNotices} from './setup-notices.js';
 
@@ -31,13 +30,12 @@ export class Dictation {
     readonly #notices: SetupNotices;
     readonly #settings: Gio.Settings;
 
+    #bubble: Bubble | null = null;
     #cancellable: Gio.Cancellable | null = null;
-    #copyRequested = false;
-    #countdownId = 0;
-    #deadlineUs = 0;
+    #deadlineId = 0;
+    #fixedDestination: Destination | null = null;
     #hold: Hold | null = null;
     #indicator: DictationIndicator | null = null;
-    #panel: MurmurPanel | null = null;
     #session: Session | null = null;
     #starting = false;
 
@@ -82,21 +80,21 @@ export class Dictation {
         }
 
         const focusTracker = this.#focusTracker;
-        this.#copyRequested = false;
+        this.#fixedDestination = null;
         if (config.media !== 'keep-playing')
             this.#media.quiet(config.media);
 
-        const panel = new MurmurPanel({collapsed: !config.showPanel});
-        panel.destination = focusTracker.current();
-        panel.onAction = action => this.#onPanelAction(action);
-        this.#panel = panel;
+        this.#bubble?.destroy();
+        const bubble = new Bubble(config.bubblePosition);
+        this.#bubble = bubble;
 
         const indicator = new DictationIndicator();
-        indicator.onToggle = () => panel.toggle();
+        indicator.destination = focusTracker.current();
+        indicator.onAction = action => this.#onAction(action);
         this.#indicator = indicator;
 
         focusTracker.onChanged = () => {
-            panel.destination = focusTracker.current();
+            indicator.destination = focusTracker.current();
         };
 
         const cancellable = new Gio.Cancellable();
@@ -104,23 +102,21 @@ export class Dictation {
         let heard = '';
         const session = new Session(config, this.#engine, {
             onLevel: level => {
-                panel.level = level;
+                bubble.level = level;
             },
             onPartial: text => {
                 heard = text;
-                panel.transcript = text;
+                bubble.words = text;
             },
             onSilence: () => this.#stop(),
         }, cancellable);
         this.#session = session;
-        this.#startCountdown(config.maxSeconds);
+        this.#startDeadline(config.maxSeconds);
 
         try {
             const transcript = await session.run();
-            const destination: Destination =
-                this.#copyRequested ? {kind: 'clipboard'} : focusTracker.current();
-            await this.#deliver(transcript, destination, typingPace(config.typingSpeed),
-                cancellable);
+            await this.#deliver(transcript, this.#destination(indicator),
+                typingPace(config.typingSpeed), cancellable);
         } catch (error) {
             this.#closeUi();
             if (!cancellable.is_cancelled()) {
@@ -154,11 +150,16 @@ export class Dictation {
         this.#closeUi();
     }
 
+    #destination(indicator: DictationIndicator): Destination {
+        if (this.#fixedDestination)
+            return this.#fixedDestination;
+        return indicator.menuOpen ? indicator.destination : this.#focusTracker.current();
+    }
+
     async #deliver(
         transcript: string, destination: Destination, pace: Pace,
         cancellable: Gio.Cancellable): Promise<void> {
         this.#endListening();
-        this.#panel?.releaseKeyboard();
 
         if (!transcript.trim()) {
             this.#closeUi();
@@ -168,7 +169,7 @@ export class Dictation {
 
         if (destination.kind === 'clipboard') {
             copyText(transcript);
-            this.#panel?.showResult('Copied to the clipboard');
+            this.#bubble?.showResult('Copied to the clipboard');
             return;
         }
 
@@ -195,12 +196,14 @@ export class Dictation {
         return true;
     }
 
-    #onPanelAction(action: PanelAction): void {
+    #onAction(action: DictationAction): void {
         if (action === 'cancel') {
             this.cancel();
             return;
         }
-        this.#copyRequested = action === 'copy';
+        // The field has its text input back only a while after the menu closes.
+        this.#fixedDestination =
+            action === 'copy' ? {kind: 'clipboard'} : this.#indicator?.destination ?? null;
         this.#stop();
     }
 
@@ -227,60 +230,43 @@ export class Dictation {
 
     #stop(): void {
         this.#endHold();
-        this.#clearCountdown();
+        this.#clearDeadline();
         this.#media.restore();
-        if (this.#panel) {
-            this.#panel.status = 'Finishing…';
-            this.#panel.countdown = '';
-        }
+        if (this.#indicator?.menuOpen)
+            this.#fixedDestination ??= this.#indicator.destination;
+        this.#bubble?.transcribing();
+        this.#indicator?.transcribing();
         this.#session?.stop();
     }
 
     #closeUi(): void {
         this.#endListening();
-        this.#panel?.destroy();
-        this.#panel = null;
+        this.#bubble?.destroy();
+        this.#bubble = null;
     }
 
     #endListening(): void {
         this.#endHold();
-        this.#clearCountdown();
+        this.#clearDeadline();
         this.#media.restore();
         this.#indicator?.destroy();
         this.#indicator = null;
         this.#focusTracker.onChanged = null;
     }
 
-    #startCountdown(maxSeconds: number): void {
-        this.#deadlineUs = GLib.get_monotonic_time() + maxSeconds * 1000000;
-        this.#tick();
-    }
-
-    #tick(): void {
-        const remainingUs = this.#deadlineUs - GLib.get_monotonic_time();
-        const remaining = Math.max(0, Math.ceil(remainingUs / 1000000));
-        const text = clock(remaining);
-        if (this.#panel)
-            this.#panel.countdown = text;
-        if (this.#indicator)
-            this.#indicator.countdown = text;
-
-        if (remaining <= 0) {
+    #startDeadline(maxSeconds: number): void {
+        this.#clearDeadline();
+        this.#deadlineId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, maxSeconds, () => {
+            this.#deadlineId = 0;
             this.#stop();
-            return;
-        }
-        this.#clearCountdown();
-        this.#countdownId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
-            this.#countdownId = 0;
-            this.#tick();
             return GLib.SOURCE_REMOVE;
         });
     }
 
-    #clearCountdown(): void {
-        if (!this.#countdownId)
+    #clearDeadline(): void {
+        if (!this.#deadlineId)
             return;
-        GLib.source_remove(this.#countdownId);
-        this.#countdownId = 0;
+        GLib.source_remove(this.#deadlineId);
+        this.#deadlineId = 0;
     }
 }

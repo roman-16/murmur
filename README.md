@@ -17,9 +17,9 @@ Press `Super+Space`, say what you mean, and the words appear where your cursor a
 
 Press `Super+Alt+Space` instead and Murmur records everything your computer plays and your microphone hears - a call in Teams, Meet or Discord, a video, anything - until you press it again. Then it transcribes the lot, a line for everything said with when and by whom, and the audio and the transcript sit side by side in `~/Documents/Murmur`, or the folder you choose.
 
-- **You keep working while it listens.** A panel the size of a notification appears at the bottom of the screen you are working on; it takes nothing over. Look anywhere else - another window, the overview, the window you were already in - and it collapses by itself, leaving an indicator with the countdown in the top bar. It is on screen exactly while it has your keyboard, so it is never in the way and never swallowing keys.
+- **You keep working while it listens.** A small bubble at the bottom of the screen you are working on shows a waveform of your voice. It takes neither your keyboard nor a click, so everything you do goes where it would have anyway, and it fades out of the way while the pointer moves near it. The red indicator in the top bar holds the rest: stop, copy instead, or cancel.
 - **It lands where you are looking.** Where there is a field, the transcription is typed into it, in any application, terminals included, with nothing pasted and your clipboard untouched. Which field is decided when you stop, so you can go and find it while you talk.
-- **You watch it happen.** A level that moves with your voice, a countdown, the destination named the whole time, and an optional hands-free stop after silence. With [Grok](https://docs.x.ai/developers/model-capabilities/audio/speech-to-text) your audio streams over a WebSocket as you speak and the words appear in the panel as they arrive; with [Mistral Voxtral](https://mistral.ai) and [OpenRouter](https://openrouter.ai/models?output_modalities=transcription) the dictation goes up when you stop, to models made for whole files, and every transcription model OpenRouter serves is one key away. Or none of it leaves your computer: **This computer** runs a speech model file you choose on your own graphics card, and one that streams writes the words into the panel as you speak.
+- **You see it hear you.** The waveform moves with your voice, and an optional hands-free stop ends a dictation after silence. With [Grok](https://docs.x.ai/developers/model-capabilities/audio/speech-to-text) your audio streams over a WebSocket as you speak and the newest words appear under the waveform as they arrive; with [Mistral Voxtral](https://mistral.ai) and [OpenRouter](https://openrouter.ai/models?output_modalities=transcription) the dictation goes up when you stop, to models made for whole files, and every transcription model OpenRouter serves is one key away. Or none of it leaves your computer: **This computer** runs a speech model file you choose on your own graphics card, and one that streams shows the words under the waveform as you speak.
 - **Nothing is ever lost.** If no text field is focused when you stop, Murmur copies the transcription to the clipboard instead of firing a sentence worth of keystrokes at whatever happens to be in front.
 - **You can go back to what you said.** Every dictation is kept on your machine and listed in the preferences, newest first: click one to copy it, search them, delete one or clear the lot. A field the application reports as a password is never kept.
 - **A recording stays out of the way for hours.** It lives in the top bar alone, as a pill with how long it has run; its menu shows what the microphone and the desktop are hearing, and stops or discards it. It carries on while the screen is locked. When you stop it, a notification opens the transcript or copies its path, and a recording that could not be transcribed keeps its audio and asks again.
@@ -61,12 +61,9 @@ That is the whole setup. Put the cursor where the words belong, press `Super+Spa
 
 | Key | What it does |
 | --- | --- |
-| `Super+Space` | Tap to start a dictation, and again to stop it the same way `Enter` does. Or hold it while you speak and let go to stop. Works from anywhere, always |
-| `Enter` | Stop and deliver the transcription |
-| `Ctrl+Enter` | Stop and copy to the clipboard |
-| `Esc` | Cancel, insert nothing, copy nothing |
+| `Super+Space` | Tap to start a dictation, and again to stop it and deliver the words. Or hold it while you speak and let go to stop. Works from anywhere, always |
 
-`Enter`, `Ctrl+Enter` and `Esc` reach the panel while it is on screen, which is exactly while it holds the keyboard. Look anywhere else and both go at once: the keyboard is yours again and the panel collapses to the top bar. `Super+Space` is a system shortcut and works either way.
+Click the red indicator in the top bar for **Stop**, **Stop and copy** and **Cancel**.
 
 | Key | What it does |
 | --- | --- |
@@ -76,14 +73,14 @@ That is the whole setup. Put the cursor where the words belong, press `Super+Spa
 
 ## Where your text goes
 
-Murmur asks where the words go **at the moment you stop**, and the panel names the destination the whole time you are speaking, so it is never a surprise at the end.
+Murmur asks where the words go **at the moment you stop**.
 
 | What Murmur sees when you stop | What it does |
 | --- | --- |
 | An application with a focused field | Types the transcription into it with [dotool](docs/text-insertion.md#dotool), or the shell's virtual keyboard when dotool is unavailable |
 | Nothing that can take text | Copies it to the clipboard and says so, rather than turning your sentence into keyboard shortcuts |
 
-Because the question is asked at the end, you can start talking anywhere and click into the right field while you speak. `Ctrl+Enter` copies instead, whatever the panel says, for when the words belong somewhere other than the field in front of you.
+Because the question is asked at the end, you can start talking anywhere and click into the right field while you speak. **Stop and copy** in the indicator's menu copies instead, for when the words belong somewhere other than the field in front of you.
 
 Want to know whether an application is recognised? Turn on GNOME's on-screen keyboard and click into the field. If it pops up, Murmur sees that field too, because both read the same signal. → [Where the text goes](docs/text-insertion.md)
 
@@ -113,11 +110,11 @@ Dictation audio is never written to disk. The transcription is, on your machine 
 - **Tell people you are recording.** A recording holds everyone in the call, and their voices go to the service too.
 - **The voices on a call are told apart by the service.** Your lines are yours because they came in on your microphone; the others share the desktop's channel, and the service numbers them by how they sound. A long recording goes up in pieces, ten minutes by default, and someone who says nothing in the half minute around a cut comes back with a new number.
 - **Over loudspeakers, the others are heard twice.** Your microphone hears them as well, so their words also turn up under your name a moment later. Headphones keep the two apart.
-- **Grok, and a model on this computer that streams, transcribe as you speak.** Mistral, OpenRouter and the other models on this computer transcribe a dictation in one go when you stop, so with them the panel shows the level and the countdown while you talk, and the words all arrive at the end. Mistral does it with the model it uses for recordings, which also takes your names and terms; OpenRouter gives you the choice of every transcription model it serves, behind one key.
+- **Grok, and a model on this computer that streams, transcribe as you speak.** Mistral, OpenRouter and the other models on this computer transcribe a dictation in one go when you stop, so with them the bubble shows the waveform alone while you talk, and the words all arrive at the end. Mistral does it with the model it uses for recordings, which also takes your names and terms; OpenRouter gives you the choice of every transcription model it serves, behind one key.
 - **This computer runs no program of its own until you ask.** The engine starts with a dictation, loads the model while you speak, and exits once the words are in, so nothing waits in memory or on the graphics card in between.
 - **A dictation always arrives as one line.** Line breaks are flattened to spaces before anything is typed, so a transcription can never press `Enter` in a chat box, a prompt or a shell. A tidied list keeps its bullets, inline.
-- **The panel is not a window.** It cannot be alt-tabbed or pushed behind an application, because a GNOME Shell extension draws inside the compositor rather than opening a window. Clicking anything else collapses it to the top bar instead, which a window behind a maximised application could not do.
-- **The panel shows the last four lines.** A long dictation scrolls past; the whole of it arrives in your field, and in the history, when you stop.
+- **The bubble is not a window.** It cannot be alt-tabbed or pushed behind an application, because a GNOME Shell extension draws inside the compositor rather than opening a window. It takes no click and fades while the pointer is near instead, so it never hides what you need.
+- **The bubble shows one line.** A long dictation's older words slip off its start; the whole of it arrives in your field, and in the history, when you stop.
 - **Wayland only.** XWayland applications inside a Wayland session are fine; an X11 session is not.
 - **dotool is recommended.** Without it the fallback keyboard can only produce characters from your current layout, so emoji and other scripts are dropped.
 - **Passwords are typed, never copied, never kept.** A password field is still a text field, so nothing lands on the clipboard or in the history - as long as the application reports the field as one, which XWayland applications cannot.

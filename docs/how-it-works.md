@@ -1,21 +1,21 @@
 # How it works
 
-Murmur is a GNOME Shell extension, which means it runs inside the compositor itself. There is no daemon, no tray process and no companion service: the shortcuts, the panel, the microphone, the network connection and the insertion are all the same process. Audio is captured and encoded by GStreamer, which the shell already carries, on threads of its own, so none of it runs on the thread that draws the screen. The one thing that ever runs beside it is This computer's engine, a process started for one dictation or one piece of a recording and gone again with it.
+Murmur is a GNOME Shell extension, which means it runs inside the compositor itself. There is no daemon, no tray process and no companion service: the shortcuts, the bubble, the microphone, the network connection and the insertion are all the same process. Audio is captured and encoded by GStreamer, which the shell already carries, on threads of its own, so none of it runs on the thread that draws the screen. The one thing that ever runs beside it is This computer's engine, a process started for one dictation or one piece of a recording and gone again with it.
 
 ## One dictation, start to finish
 
 1. **The shortcut fires.** `Super+Space` is a shell keybinding, active in the normal session and in the overview. It ignores key repeat and reports its release: a dictation started by a press held half a second or more stops when the shortcut's key, or a modifier in it, comes up.
-2. **The panel opens** at the bottom of the monitor holding the focused window - the pointer's monitor when nothing is focused - clear of anything docked there, showing the status, the level of your voice, a countdown, the destination, and the transcription as it arrives, alongside an indicator in the top bar. Nothing is grabbed: the panel is drawn as shell chrome and, unless it holds the keyboard, every click and keystroke goes where it would have anyway.
+2. **The bubble appears** at the bottom of the monitor holding the focused window - the pointer's monitor when nothing is focused - clear of anything docked there, or just below the top bar when **Bubble position** says so, with a waveform of your voice, alongside an indicator in the top bar. Nothing is grabbed: the bubble is drawn as shell chrome that takes neither the keyboard nor a click, so every click and keystroke goes where it would have anyway. It moves with the focus to another monitor, and fades out while the pointer moves near it.
 3. **The microphone opens.** A GStreamer pipeline captures the default PipeWire source and converts it to 16 kHz, mono, signed 16-bit little-endian. GJS cannot run JavaScript on GStreamer's own threads, so what it has heard is collected from the main loop every 100 ms; until the service is ready it waits in the pipeline, so nothing said meanwhile is lost. While it opens, the media players on the session bus that are playing are paused through their MPRIS interface, or, with **Play quieter**, each stream the shell's own PulseAudio connection sees from an application of the same name fades half way down its volume, as **Media while dictating** says.
 4. **The service is opened**, authenticated with your API key in a request header. Grok gets a WebSocket whose address carries the audio format and your names and terms. Mistral and OpenRouter are opened by being sent the dictation, so nothing happens here at all. This computer starts its engine, which loads the model while you speak.
 5. **The audio goes up.** To Grok each chunk goes as it is heard, raw in a binary frame, from the moment it says it is ready, so no words are lost to the handshake. This computer's engine is handed each chunk as it is heard too, through a pipe. With Mistral and OpenRouter the chunks are collected in memory instead. Nothing is buffered to disk either way.
-6. **Text comes down** and appears in the panel immediately - from Grok, or from a model on this computer that streams, the only ones that have anything to say before you stop.
-7. **You stop**, or let go of a held shortcut, or silence or the time limit stops it for you. The microphone is released at once, once what it had already heard has been handed over, and what was paused or quieted comes back. Grok's connection stays open just long enough to collect the tail of the transcription; Mistral and OpenRouter are sent the whole dictation as a WAV and answer with the whole transcription; This computer's engine is told the audio is over and answers with the whole transcription, then exits.
-8. **The destination is read**, now rather than at the start: whichever client holds a focused text field at this moment. See [Where the text goes](text-insertion.md).
-9. **The panel releases the keyboard and closes**, and the text is delivered: typed into the focused field once no modifier key is held, or copied to the clipboard when there is no field, which the panel says before it goes.
+6. **Text comes down** and its newest words appear in one line under the waveform immediately - from Grok, or from a model on this computer that streams, the only ones that have anything to say before you stop.
+7. **You stop**, or let go of a held shortcut, or silence or the time limit stops it for you. The microphone is released at once, once what it had already heard has been handed over, and what was paused or quieted comes back. The waveform turns into a spinner until the words arrive. Grok's connection stays open just long enough to collect the tail of the transcription; Mistral and OpenRouter are sent the whole dictation as a WAV and answer with the whole transcription; This computer's engine is told the audio is over and answers with the whole transcription, then exits.
+8. **The destination is read**, now rather than at the start: whichever client holds a focused text field at this moment, or, while the indicator's menu is open, the one that held it just before. See [Where the text goes](text-insertion.md).
+9. **The bubble goes**, and the text is delivered: typed into the focused field once no modifier key is held, or copied to the clipboard when there is no field, which the bubble says before it goes.
 10. **The transcription is appended to the history**, `history.jsonl` in the extension's directory under `$XDG_STATE_HOME`, unless **Remember what I dictate** is off or the field was one the client reported as a password.
 
-`Esc` cancels at any point. The microphone is closed, the socket is closed, and nothing is inserted or copied.
+**Cancel** in the indicator's menu ends it at any point. The microphone is closed, the socket is closed, and nothing is inserted or copied.
 
 Locking the screen ends a dictation the same way, because on the lock screen the focused field is the password field.
 
@@ -42,33 +42,29 @@ When the upload fails, the audio stays and the notification offers **Retry**. Wh
 
 The shell checks the file before it answers: that it is there, that GStreamer can decode it, and that it is neither the recording still running nor a file already being transcribed. Then it is transcribed like a recording from step 7, with `decodebin` reading whatever format it is in. A file without Murmur's channel tag is one track, its channels mixed down, and every voice in it is told apart by the service. The transcript beside it is replaced only once the new one is complete, and stays as it is when no words are heard this time. A file transcribed this way is not added to `untranscribed`, so one the session ends partway through is simply asked for again.
 
-## Why keys reach the panel, and when they do not
+## Why the bubble takes no keys
 
-On Wayland the compositor sends key events to the focused window's surface. It makes one exception, which GNOME uses for keyboard navigation in its own top bar: when an actor inside the shell holds the stage's key focus, key events are not forwarded to the client and reach that actor instead.
+On Wayland the compositor sends key events to the focused window's surface, and a click to whatever reactive actor or window is under the pointer. The bubble is neither focusable nor reactive, so a dictation changes nothing about where your keys and clicks go:
 
-Murmur's panel uses exactly that, so no grab is involved and three things follow for free:
+- **Compositor keybindings fire** whatever is focused, so `Super+Space` stops a dictation from anywhere.
+- **The client keeps its text-input focus throughout**, which is what lets the destination be read at the end instead of frozen at the start.
+- **A click on the bubble reaches the window under it**, and the pointer coming near fades the bubble out so you can see what you are clicking. Only movement does that: the bubble listens for the cursor tracker's report that the pointer moved, so a pointer already resting where it appears leaves it showing.
 
-- **Compositor keybindings still fire**, because they are processed before that check. `Super+Space` works whatever holds the keyboard.
-- **Focusing any window clears the stage's key focus**, which mutter does itself, as does anything in the shell that takes the keyboard, the overview included. Murmur watches that one signal and collapses the panel whenever it is no longer the focus, which is how the panel comes to be on screen exactly while it holds your keyboard.
-- **The client keeps its text-input focus throughout**, because the stage's key focus does not change which window the compositor considers focused. That is what lets the destination be read at the end instead of frozen at the start.
+The indicator's menu is the one place a dictation takes the keyboard. Like every menu in the top bar it holds a grab while it is open, during which the focused window loses its text input and `Super+Space` waits. So the destination read while it is open is the one from just before it opened, and a dictation that ends while it is open closes it before anything is typed.
 
-Synthesized keystrokes are routed by the same rule, so the panel releases the keyboard before the transcription is typed; otherwise the text would be typed into the panel.
+## What the bubble is made of
 
-## What the panel is made of
+The bubble is the shell's own OSD, `osd-window`, the pill GNOME shows the volume and the brightness in: dark in every Adwaita variant, fully rounded, with the theme's padding, border and font. Its waveform is drawn in the OSD's own text colour, read from the theme as it paints, and its spinner is the shell's. Murmur's stylesheet sets four things - the waveform's size, how wide a line of words may grow, the gap between the two rows, and the gap below the top bar at the top. Everything else comes from the installed theme, so the bubble follows high contrast and a User Theme without knowing either exists.
 
-The panel is a popover with the shell's own notification card inside it, which is what your notification list is when it holds a single message. The frame is the class GNOME's menus and Quick Settings wear, and it is a popover for one reason: a surface that floats over a window has to carry its own edge, and that is the class every theme gives one. The card inside it brings the header, the timestamp slot, the title, the body and the action buttons. Murmur's stylesheet sets five things - how wide the panel is, where it sits above the screen edge, how wide the level is, how tall the transcription may grow, and the header padding the shell reserves for a close button this card does not have. Everything else - colour, corner, border, shadow, font, and every button state - comes from the installed theme, so the panel follows the light and dark styles, the accent colour, high contrast, and a User Theme, without knowing any of them exist.
+That division is not a preference. A declaration in an extension's stylesheet outranks the theme's, `!important` included, so any colour Murmur set would be a colour no theme could ever change. It is also why the bubble is as opaque as the theme draws the OSD: translucency would be a colour of Murmur's own.
 
-That division is not a preference. A declaration in an extension's stylesheet outranks the theme's, `!important` included, so any colour Murmur set would be a colour no theme could ever change.
-
-The card inside the frame has no surface of its own, so the panel is one surface, the colour a menu is. That holds under an extension that restyles the shell as well. Blur my Shell's popup blur treats the frame as the menu it is and paints every notification translucent; the one inside the panel stays bare, and the panel is one blurred surface, as the calendar and Quick Settings are. Murmur adds no blur and no translucency of its own: without such an extension the panel is as opaque as the theme's menus.
-
-The keyboard sits on **Stop** rather than on the panel itself, so the theme's focus ring marks the action `Enter` takes instead of outlining the whole surface for as long as it is open. `Esc` and `Ctrl+Enter` are taken before the focused button sees them, because a button in the shell activates on `Return` whatever modifier is held.
+The indicator in the top bar wears the class of GNOME's own screen-recording indicator, and its menu is the shell's popup menu.
 
 ## Silence detection
 
 When **Stop after silence** is on, every chunk of audio is measured before it is sent: the root mean square of its samples, as a fraction of full scale. Anything under 1% counts as silence, and silence is accumulated in *audio* time rather than wall-clock time, so a slow network or a backlog of buffered chunks can never look like a pause.
 
-The same measurement drives the level in the panel, spread across the 50 decibels below full scale so that it moves the way loudness is heard rather than the way it is computed.
+The same measurement drives the bubble's waveform, one bar for every 100 ms heard, spread across the 50 decibels below full scale so that it moves the way loudness is heard rather than the way it is computed.
 
 ## Two processes, two halves of the code
 
@@ -86,19 +82,19 @@ This computer's engine is a process of its own, started by either half: `murmur-
 
 ## How a dictation becomes words
 
-Everything about a dictation that you can see - the microphone, the level, the silence, the panel, the destination, the insertion - is the same whichever service transcribes it. What differs is only how the audio travels, and there are three ways:
+Everything about a dictation that you can see - the microphone, the waveform, the silence, the bubble, the destination, the insertion - is the same whichever service transcribes it. What differs is only how the audio travels, and there are three ways:
 
 | | Streaming | One request | On this computer |
 | --- | --- | --- | --- |
 | Services | Grok | Mistral, OpenRouter | This computer |
 | Carried by | A WebSocket held open for the dictation | One `POST` when the dictation ends | A pipe into an engine process started with the dictation |
 | Audio sent as | PCM chunks as heard, raw | One 16 kHz mono WAV, built in memory | PCM chunks as heard, raw |
-| Panel during the dictation | The words so far | The level and the countdown | The words so far with a model that streams, otherwise the level and the countdown |
+| The bubble during the dictation | The waveform and the newest words | The waveform | The waveform, and the newest words with a model that streams |
 | Bounded by | Ten seconds to open a session, five for the tail | A minute for the model to answer | The engine's own exit |
 
 ### One request
 
-The samples the microphone delivers are already what the models want, so the conversion is a 44-byte RIFF header in front of them, and the WAV is sent in one `POST` the moment the microphone is released. The request is the whole protocol, which is also why nothing can appear in the panel until you stop.
+The samples the microphone delivers are already what the models want, so the conversion is a 44-byte RIFF header in front of them, and the WAV is sent in one `POST` the moment the microphone is released. The request is the whole protocol, which is also why no words can appear under the waveform until you stop.
 
 | Service | Request | Answered with |
 | --- | --- | --- |
@@ -125,7 +121,7 @@ Grok, with whichever model xAI serves by default, is a WebSocket that eats raw a
 - **The audio is not JSON.** Every chunk goes up as the bytes the microphone wrote, in a binary frame, and the only text Murmur sends is `audio.done`.
 - **A key it does not know never opens the socket.** The upgrade is answered with `400` and a reason in a body the WebSocket library does not hand over, so it reaches you as *the service refused the connection (400 Bad Request)*.
 
-Both ends of a streamed dictation are bounded, so neither the panel nor the microphone can wait on Grok forever: the audio waits ten seconds for a session to be opened for it, and the transcription's tail five seconds after the microphone closes. A dictation that ends before its session is open still reaches the service whole: the chunks held back go up first, and the end of the audio after them.
+Both ends of a streamed dictation are bounded, so neither the bubble nor the microphone can wait on Grok forever: the audio waits ten seconds for a session to be opened for it, and the transcription's tail five seconds after the microphone closes. A dictation that ends before its session is open still reaches the service whole: the chunks held back go up first, and the end of the audio after them.
 
 ### On this computer
 
