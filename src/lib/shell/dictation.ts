@@ -3,7 +3,7 @@ import GLib from 'gi://GLib';
 
 import {errorMessage} from '../errors.js';
 import type {History} from '../history.js';
-import {Key, readDictationConfig} from '../settings.js';
+import {Key, type LoneModifier, readDictationConfig} from '../settings.js';
 import type {Engine} from '../transcription/engine.js';
 import {setupNeeded} from '../transcription/setup.js';
 import {Bubble} from './bubble.js';
@@ -11,7 +11,7 @@ import {copyText} from './clipboard.js';
 import {type DictationAction, DictationIndicator} from './dictation-indicator.js';
 import {type Destination, FocusTracker} from './focus.js';
 import {insertText, typingPace, type Pace} from './insertion.js';
-import {heldModifiers, untilModifiers} from './keys.js';
+import {heldModifiers, LonePress, untilModifiers} from './keys.js';
 import {notify} from './notify.js';
 import {MediaQuieter} from './media-quieter.js';
 import {Session} from './session.js';
@@ -20,6 +20,12 @@ import type {SetupNotices} from './setup-notices.js';
 const HOLD_MS = 500;
 
 type Hold = {cancellable: Gio.Cancellable; startUs: number};
+
+type HeldSince = {modifiers: number; startUs: number};
+
+function report(error: unknown): void {
+    console.error(`murmur: ${errorMessage(error)}`);
+}
 
 export class Dictation {
     readonly #engine: Engine;
@@ -36,6 +42,7 @@ export class Dictation {
     #fixedDestination: Destination | null = null;
     #hold: Hold | null = null;
     #indicator: DictationIndicator | null = null;
+    #lonePress: LonePress | null = null;
     #session: Session | null = null;
     #starting = false;
 
@@ -50,6 +57,8 @@ export class Dictation {
 
     destroy(): void {
         this.#lifetime.cancel();
+        this.#lonePress?.destroy();
+        this.#lonePress = null;
         this.cancel();
         this.#media.destroy();
         this.#focusTracker.destroy();
@@ -60,19 +69,74 @@ export class Dictation {
             this.#stop();
             return;
         }
+        await this.#start({modifiers: heldModifiers(), startUs: GLib.get_monotonic_time()});
+    }
+
+    // Applications get the modifier as a modifier too, so it counts once it is
+    // clearly alone: up again with nothing else pressed, a tap, or held a moment
+    // with nothing else pressed. A key pressed while it is held makes it a
+    // shortcut after all, and what was said meanwhile goes nowhere.
+    pressAlone(modifier: LoneModifier): void {
+        this.#lonePress?.destroy();
+        const press = new LonePress(modifier, {
+            onAlone: () => {
+                if (this.#session)
+                    this.#stop();
+                else
+                    this.#start({modifiers: 0, startUs: press.startUs}).catch(report);
+            },
+            onInterrupted: () => {
+                this.#lonePress = null;
+                if (this.#hold)
+                    this.cancel();
+            },
+            onReleased: alone => {
+                this.#lonePress = null;
+                if (alone)
+                    this.release();
+                else if (this.#session)
+                    this.#stop();
+                else
+                    this.#start(null).catch(report);
+            },
+        });
+        this.#lonePress = press;
+    }
+
+    release(): void {
+        const hold = this.#hold;
+        if (!hold)
+            return;
+        this.#endHold();
+        if (this.#session && GLib.get_monotonic_time() - hold.startUs >= HOLD_MS * 1000)
+            this.#stop();
+    }
+
+    cancel(): void {
+        this.#cancellable?.cancel();
+        this.#closeUi();
+    }
+
+    async #start(held: HeldSince | null): Promise<void> {
         if (this.#starting)
             return;
 
-        this.#startHold();
+        if (held)
+            this.#startHold(held);
+        else
+            this.#endHold();
+        const cancellable = new Gio.Cancellable();
+        this.#cancellable = cancellable;
         const config = readDictationConfig(this.#settings);
         this.#starting = true;
         try {
             const setup = await setupNeeded(config.provider, this.#engine);
-            if (this.#lifetime.is_cancelled())
-                return;
-            if (setup) {
+            const abandoned = this.#lifetime.is_cancelled() || cancellable.is_cancelled();
+            if (abandoned || setup) {
                 this.#endHold();
-                this.#notices.show(setup);
+                this.#cancellable = null;
+                if (!abandoned && setup)
+                    this.#notices.show(setup);
                 return;
             }
         } finally {
@@ -97,8 +161,6 @@ export class Dictation {
             indicator.destination = focusTracker.current();
         };
 
-        const cancellable = new Gio.Cancellable();
-        this.#cancellable = cancellable;
         let heard = '';
         const session = new Session(config, this.#engine, {
             onLevel: level => {
@@ -134,20 +196,6 @@ export class Dictation {
                 this.#cancellable = null;
             }
         }
-    }
-
-    release(): void {
-        const hold = this.#hold;
-        if (!hold)
-            return;
-        this.#endHold();
-        if (this.#session && GLib.get_monotonic_time() - hold.startUs >= HOLD_MS * 1000)
-            this.#stop();
-    }
-
-    cancel(): void {
-        this.#cancellable?.cancel();
-        this.#closeUi();
     }
 
     #destination(indicator: DictationIndicator): Destination {
@@ -210,10 +258,9 @@ export class Dictation {
     // Mutter matches a key's release by the modifiers still held, so a shortcut
     // whose modifier comes up first never hears its key come up: the modifiers
     // the press was made with are watched for that.
-    #startHold(): void {
+    #startHold({modifiers, startUs}: HeldSince): void {
         this.#endHold();
-        const modifiers = heldModifiers();
-        const hold = {cancellable: new Gio.Cancellable(), startUs: GLib.get_monotonic_time()};
+        const hold = {cancellable: new Gio.Cancellable(), startUs};
         this.#hold = hold;
         if (!modifiers)
             return;

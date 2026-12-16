@@ -108,6 +108,7 @@ Everything past that is the compositor, and the interesting failures are all in 
 - the desktop with nothing focused, for the clipboard path,
 - **Stop**, **Stop and copy** and **Cancel** in the indicator's menu, while listening and while the words are on their way,
 - the dictation shortcut held while you speak in a field, letting go of `Space` first and then of `Super` first: each stops on release, and the words are typed only once every key is up,
+- **Right Ctrl** as the dictation shortcut: tapped, held while you speak in a field, Right Ctrl + C in an application, which must copy and start nothing, held a second before the C, which must cancel, and held while you move the pointer and click into a field,
 - a password field, which must land in the field and **not** in the history page,
 - a video playing in a browser and music in a player under each choice of **Media while dictating**, the dictation ended by the shortcut, by **Cancel** and by letting go of a held shortcut: what played comes back each time, and a volume moved meanwhile stays where it was put,
 - the pointer moved onto the bubble and away mid-dictation, which must fade it out and back, and a click on it, which must reach the window underneath,

@@ -101,6 +101,8 @@ A dictation starts the engine when you press the shortcut, so the model loads wh
 
 Shows the bubble and starts listening, then stops and delivers, the same as **Stop** in the indicator's menu. `Super+Space` by default. It is a system shortcut, so it works whatever is focused. Tapped, the dictation listens until you press it again. Held for half a second or more, it stops when you let go. The words are typed once every key is up.
 
+It can also be a single modifier key such as Right Ctrl, pressed on its own: in the preferences, press and release it with nothing else. A tap toggles and a hold talks, as with any shortcut. Held, it starts listening after a quarter second held alone, and any other key pressed meanwhile cancels the dictation: nothing is typed or kept. Right Ctrl still works as Ctrl with other keys, but a click or scroll with it held reaches the application as a plain one. Super cannot be one, because GNOME keeps it for the overview.
+
 ### Bubble position
 
 Where the bubble sits on the screen you are working on. **Bottom** by default.
@@ -306,7 +308,7 @@ gsettings set org.gnome.shell.extensions.murmur typing-speed 500
 | `recording-piece-minutes` | integer | 10 | 0 to 1440; 0 transcribes a recording at once |
 | `remember-dictations` | boolean | `true` | |
 | `silence-timeout-seconds` | integer | 0 | 0 to 30 |
-| `toggle-dictation` | string list | `['<Super>space']` | |
+| `toggle-dictation` | string list | `['<Super>space']` | A shortcut, or one of `Control_L`, `Control_R`, `Alt_L`, `Alt_R`, `ISO_Level3_Shift` (AltGr), `Shift_L`, `Shift_R` on its own |
 | `toggle-recording` | string list | `['<Super><Alt>space']` | |
 | `transcription-provider` | `local`, `mistral`, `openrouter` or `xai` | `mistral` | |
 | `typing-speed` | integer | 2000 | 10 to 5000 |

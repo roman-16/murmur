@@ -30,6 +30,11 @@ export const Key = {
 
 export type ShortcutKey = typeof Key.toggleDictation | typeof Key.toggleRecording;
 
+export const LONE_MODIFIERS =
+    ['Alt_L', 'Alt_R', 'Control_L', 'Control_R', 'ISO_Level3_Shift', 'Shift_L', 'Shift_R'] as const;
+
+export type LoneModifier = typeof LONE_MODIFIERS[number];
+
 export const BUBBLE_POSITIONS = ['bottom', 'top'] as const;
 
 export type BubblePosition = typeof BUBBLE_POSITIONS[number];
@@ -133,6 +138,10 @@ export function termsOf(text: string): string[] {
 
 export function readAccelerator(settings: Gio.Settings, key: ShortcutKey): string {
     return settings.get_strv(key)[0] ?? '';
+}
+
+export function loneModifier(accelerator: string): LoneModifier | null {
+    return LONE_MODIFIERS.find(name => name === accelerator) ?? null;
 }
 
 export function readIntRange(settings: Gio.Settings, key: string): {lower: number; upper: number} {

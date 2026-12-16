@@ -30,6 +30,7 @@ const MODIFIER_KEYS = {
     Super: Clutter.KEY_Super_L,
 };
 const MURMUR_UUID = 'murmur@roman-16.github.io';
+const QUICK_MS = 80;
 const SETTLE_MS = 400;
 const WINDOW_TRIES = 30;
 
@@ -423,6 +424,7 @@ export default class Probe extends Extension {
         settings.set_string('mistral-api-key', 'probe-silent');
 
         await this.#checkHeldDictation(settings);
+        await this.#checkLoneModifier(settings);
         await this.#checkHeldRecording(settings, before);
         settings.set_string('mistral-api-key', 'probe');
         await this.#checkCarriedOn(murmur, settings, before);
@@ -480,6 +482,77 @@ export default class Probe extends Extension {
         const modifierFirst = await hold(modifiers, key);
         this.#ok('letting go of its modifier first ends a held dictation too',
             modifierFirst.wasListening && modifierFirst.ended, modifierFirst.before);
+    }
+
+    // A modifier on its own reaches applications as a modifier too, so it starts
+    // a dictation only once it is clearly alone, and a key pressed with it ends
+    // what it started. The keys of a shortcut are spaced as a person types them,
+    // since keys sent at once are all down and up again before Murmur looks.
+    // Whether the pointer moved is read off the pointer itself, which a virtual
+    // device only moves when it is warped there.
+    async #checkLoneModifier(settings) {
+        const shortcut = settings.get_strv('toggle-dictation');
+        settings.set_strv('toggle-dictation', ['Control_R']);
+        await this.#settle();
+        const ctrl = [Clutter.KEY_Control_R];
+        const c = [Clutter.KEY_c];
+        const typeC = () => {
+            this.#keys(c, Clutter.KeyState.PRESSED);
+            this.#keys(c, Clutter.KeyState.RELEASED);
+        };
+        const ended = () => this.#until(() => this.#body() === null, 100);
+        const listening = () => this.#body() !== null &&
+            this.#part(this.#body(), 'murmur-waveform')?.visible === true;
+
+        await this.#hold(ctrl, 100);
+        this.#ok('a tap on a lone modifier leaves a dictation listening', listening());
+        await this.#hold(ctrl, 100);
+        this.#ok('a second tap on a lone modifier ends the dictation', await ended());
+
+        this.#keys(ctrl, Clutter.KeyState.PRESSED);
+        await this.#settle(100);
+        const early = this.#body();
+        await this.#settle(HOLD_MS);
+        this.#ok('a lone modifier held down listens once it has been held a moment',
+            early === null && listening(), `bubble after 100 ms: ${early !== null}`);
+        this.#keys(ctrl, Clutter.KeyState.RELEASED);
+        this.#ok('letting go of a held lone modifier ends the dictation', await ended());
+
+        this.#keys(ctrl, Clutter.KeyState.PRESSED);
+        await this.#settle(QUICK_MS);
+        typeC();
+        await this.#settle(QUICK_MS);
+        this.#keys(ctrl, Clutter.KeyState.RELEASED);
+        await this.#settle(HOLD_MS);
+        this.#ok('a lone modifier pressed with another key starts no dictation',
+            this.#body() === null);
+
+        this.#keys(ctrl, Clutter.KeyState.PRESSED);
+        await this.#settle(HOLD_MS);
+        const slow = listening();
+        typeC();
+        const cancelled = await ended();
+        this.#keys(ctrl, Clutter.KeyState.RELEASED);
+        await this.#settle();
+        this.#ok('another key pressed while a lone modifier is held cancels its dictation',
+            slow && cancelled && this.#body() === null);
+
+        const seat = global.stage.context.get_backend().get_default_seat();
+        this.#keys(ctrl, Clutter.KeyState.PRESSED);
+        await this.#settle(HOLD_MS);
+        for (const x of [300, 340, 380]) {
+            seat.warp_pointer(x, 300);
+            this.#pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, 300);
+            await this.#settle(100);
+        }
+        await this.#settle();
+        const moved = listening();
+        this.#keys(ctrl, Clutter.KeyState.RELEASED);
+        this.#ok('moving the pointer while a lone modifier is held keeps its dictation listening',
+            moved && await ended());
+
+        settings.set_strv('toggle-dictation', shortcut);
+        await this.#settle();
     }
 
     async #checkHeldRecording(settings, before) {

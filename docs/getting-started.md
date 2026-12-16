@@ -79,6 +79,8 @@ The newest 128 are kept unless **Dictations kept** says otherwise, in plain text
 
 In the preferences, click the shortcut next to **Dictation shortcut** or **Recording shortcut**, press the combination you want, and it takes effect straight away. `Backspace` clears it, which disables the shortcut entirely; `Esc` keeps the old one.
 
+The dictation shortcut can also be a modifier key on its own: press and release Right Ctrl, for example. See [Configuration](configuration.md#dictation-shortcut).
+
 ## Hands-free stops
 
 Two settings end a dictation without you pressing anything:

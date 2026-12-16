@@ -8,7 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {errorMessage} from './lib/errors.js';
 import {History} from './lib/history.js';
-import {Key, type ShortcutKey} from './lib/settings.js';
+import {Key, loneModifier, readAccelerator, type ShortcutKey} from './lib/settings.js';
 import {MurmurBus} from './lib/shell/bus.js';
 import {Dictation} from './lib/shell/dictation.js';
 import {withdrawAll} from './lib/shell/notify.js';
@@ -145,11 +145,19 @@ export default class MurmurExtension extends Extension {
     // GNOME 47 hands a keybinding's handler no event, so whether the key went
     // down or came up is read from the event being processed.
     #onDictationKey(): Promise<void> | undefined {
+        const dictation = this.#dictation;
+        const settings = this.#settings;
+        if (!dictation || !settings)
+            return undefined;
         if (Clutter.get_current_event().type() === Clutter.EventType.KEY_RELEASE) {
-            this.#dictation?.release();
+            dictation.release();
             return undefined;
         }
-        return this.#dictation?.press();
+        const modifier = loneModifier(readAccelerator(settings, Key.toggleDictation));
+        if (!modifier)
+            return dictation.press();
+        dictation.pressAlone(modifier);
+        return undefined;
     }
 
     #unbindShortcuts(): void {

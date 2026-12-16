@@ -122,6 +122,7 @@ function dictationGroup(
     const group = new Adw.PreferencesGroup();
 
     group.add(makeShortcutRow(window, settings, Key.toggleDictation, {
+        loneModifiers: true,
         title: _('Dictation shortcut'),
         subtitle: _('Tap to start and stop, or hold while you speak'),
     }));

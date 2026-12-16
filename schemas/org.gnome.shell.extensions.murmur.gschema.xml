@@ -103,7 +103,7 @@
     <key name="toggle-dictation" type="as">
       <default><![CDATA[['<Super>space']]]></default>
       <summary>Dictation shortcut</summary>
-      <description>Shortcut that starts a dictation. Tapped, it listens until stopped; held half a second or more, it stops when let go. Then the transcription is inserted.</description>
+      <description>Shortcut that starts a dictation. Tapped, it listens until stopped; held half a second or more, it stops when let go. Then the transcription is inserted. It can also be a single modifier key, one of Control_L, Control_R, Alt_L, Alt_R, ISO_Level3_Shift, Shift_L or Shift_R, which counts only when pressed alone.</description>
     </key>
     <key name="toggle-recording" type="as">
       <default><![CDATA[['<Super><Alt>space']]]></default>

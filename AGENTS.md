@@ -43,6 +43,8 @@ The flake installs the release `flake.release.json` names, its zip and the engin
 
 The dictation shortcut tells a tap, which listens until stopped, from a hold of half a second or more, which stops on release, and has no setting for it: one shortcut serves both ways of dictating. The recording shortcut stays a toggle, since nobody holds a key through a call.
 
+The dictation shortcut may be a modifier on its own, such as Right Ctrl, and then counts only when pressed alone, because applications still get it as a modifier: mutter hands the keys pressed with it to the window, so Murmur sees through the idle time that input came but not which key, and input with the pointer at rest counts as one. The recording shortcut takes combinations only, since a toggle on a lone modifier would fire on its every use as a modifier.
+
 ## The bubble
 
 - It takes neither the keyboard nor a click, so a dictation never swallows input meant for a window; what controls a dictation lives in the indicator's menu.
