@@ -10,6 +10,7 @@ export const Key = {
     localModel: 'local-model',
     localModelSettings: 'local-model-settings',
     maxDictationSeconds: 'max-dictation-seconds',
+    mediaWhileDictating: 'media-while-dictating',
     mistralApiKey: 'mistral-api-key',
     namesAndTerms: 'names-and-terms',
     openrouterApiKey: 'openrouter-api-key',
@@ -29,6 +30,10 @@ export const Key = {
 
 export type ShortcutKey = typeof Key.toggleDictation | typeof Key.toggleRecording;
 
+export const MEDIA_CHOICES = ['keep-playing', 'pause', 'quieter'] as const;
+
+export type MediaChoice = typeof MEDIA_CHOICES[number];
+
 export type LocalConfig = {kind: 'local'; model: string; settings: ModelSettings; terms: string[]};
 
 export type ProviderConfig =
@@ -39,6 +44,7 @@ export type ProviderConfig =
 
 export type DictationConfig = {
     maxSeconds: number;
+    media: MediaChoice;
     provider: ProviderConfig;
     showPanel: boolean;
     silenceSeconds: number;
@@ -49,6 +55,7 @@ export function readDictationConfig(settings: Gio.Settings): DictationConfig {
     const provider = readProviderConfig(settings);
     return {
         maxSeconds: cappedSeconds(settings, provider.kind),
+        media: readMediaChoice(settings),
         provider,
         showPanel: settings.get_boolean(Key.showPanelOnStart),
         silenceSeconds: settings.get_int(Key.silenceSeconds),
@@ -138,6 +145,14 @@ function cappedSeconds(settings: Gio.Settings, kind: ProviderId): number {
     const seconds = settings.get_int(Key.maxDictationSeconds);
     const cap = PROVIDERS[kind].dictationSeconds;
     return cap === undefined ? seconds : Math.min(seconds, cap);
+}
+
+function readMediaChoice(settings: Gio.Settings): MediaChoice {
+    const nick = settings.get_string(Key.mediaWhileDictating);
+    const choice = MEDIA_CHOICES.find(each => each === nick);
+    if (!choice)
+        throw new Error(`${Key.mediaWhileDictating} holds ${nick}, which Murmur does not know`);
+    return choice;
 }
 
 function schemaProvider(settings: Gio.Settings): ProviderId {

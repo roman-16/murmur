@@ -16,7 +16,7 @@ import {makeChoiceRow, makePresetRow, makeSpinRow, showWhileSelected} from './li
 import {makeShortcutRow} from './lib/prefs/shortcut.js';
 import {makeTermsRow} from './lib/prefs/terms.js';
 import {makeTranscribeFileRow} from './lib/prefs/transcribe.js';
-import {Key, readIntRange, readProvider} from './lib/settings.js';
+import {Key, MEDIA_CHOICES, type MediaChoice, readIntRange, readProvider} from './lib/settings.js';
 import {Engine} from './lib/transcription/engine.js';
 import {PROVIDER_IDS, PROVIDERS, type ProviderId} from './lib/transcription/provider.js';
 
@@ -130,6 +130,16 @@ function dictationGroup(
         title: _('Stop after silence'),
         subtitle: _('Seconds of silence that end a dictation, or 0 to keep listening'),
         step: 1,
+    }));
+    const mediaLabels: Record<MediaChoice, string> = {
+        'keep-playing': _('Keep playing'),
+        pause: _('Pause'),
+        quieter: _('Play quieter'),
+    };
+    group.add(makeChoiceRow(settings, Key.mediaWhileDictating, {
+        title: _('Media while dictating'),
+        subtitle: _('Browsers, music players and any app with media controls'),
+        choices: MEDIA_CHOICES.map(value => ({label: mediaLabels[value], value})),
     }));
     return group;
 }

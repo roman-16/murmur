@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
+  <enum id="org.gnome.shell.extensions.murmur.media">
+    <value nick="keep-playing" value="0"/>
+    <value nick="pause" value="1"/>
+    <value nick="quieter" value="2"/>
+  </enum>
   <enum id="org.gnome.shell.extensions.murmur.provider">
     <value nick="local" value="0"/>
     <value nick="mistral" value="1"/>
@@ -33,6 +38,11 @@
       <range min="15" max="86400"/>
       <summary>Maximum dictation time</summary>
       <description>Seconds after which a dictation stops on its own and the transcription is inserted. A service that transcribes less than this at a stretch lowers it: with Mistral, OpenRouter or This computer selected the preferences go no higher than ten minutes.</description>
+    </key>
+    <key name="media-while-dictating" enum="org.gnome.shell.extensions.murmur.media">
+      <default>'quieter'</default>
+      <summary>Media while dictating</summary>
+      <description>What a player that is playing as a dictation starts does until the microphone closes: keep-playing leaves it alone, pause pauses it and plays it again, and quieter fades it half way down its own volume and back up. It covers browsers, music players and any application with media controls, and never a recording, which records what plays.</description>
     </key>
     <key name="mistral-api-key" type="s">
       <default>''</default>

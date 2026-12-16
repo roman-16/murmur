@@ -43,6 +43,13 @@ The flake installs the release `flake.release.json` names, its zip and the engin
 
 The dictation shortcut tells a tap, which listens until stopped, from a hold of half a second or more, which stops on release, and has no setting for it: one shortcut serves both ways of dictating. The recording shortcut stays a toggle, since nobody holds a key through a call.
 
+## Media while dictating
+
+- It acts on dictations only: a recording exists to capture what plays.
+- Players come back when the microphone closes, not once the words are typed: quieting them is for the microphone.
+- **Play quieter** lowers the player's application in the shell's mixer, matched to the player by name, because Chromium and every Electron app ignore MPRIS's `Volume`.
+- Its choices stop at pausing and volume. An effect on the sound, such as muffling it, means rerouting another application's audio through a filter the shell runs, which the mixer cannot do and a crash could leave silent.
+
 ## Recordings
 
 **Piece length** has no ceiling for any service, unlike **Maximum dictation time**: the user decides how long a piece to try, a service that refuses one says why in the failure notification, and **Retry** cuts the recording again at the length set by then.

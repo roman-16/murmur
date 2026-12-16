@@ -13,6 +13,7 @@ import {type Destination, FocusTracker} from './focus.js';
 import {insertText, typingPace, type Pace} from './insertion.js';
 import {heldModifiers, untilModifiers} from './keys.js';
 import {notify} from './notify.js';
+import {MediaQuieter} from './media-quieter.js';
 import {MurmurPanel, type PanelAction} from './panel.js';
 import {Session} from './session.js';
 import type {SetupNotices} from './setup-notices.js';
@@ -26,6 +27,7 @@ export class Dictation {
     readonly #focusTracker: FocusTracker;
     readonly #history: History;
     readonly #lifetime = new Gio.Cancellable();
+    readonly #media = new MediaQuieter();
     readonly #notices: SetupNotices;
     readonly #settings: Gio.Settings;
 
@@ -51,6 +53,7 @@ export class Dictation {
     destroy(): void {
         this.#lifetime.cancel();
         this.cancel();
+        this.#media.destroy();
         this.#focusTracker.destroy();
     }
 
@@ -80,6 +83,8 @@ export class Dictation {
 
         const focusTracker = this.#focusTracker;
         this.#copyRequested = false;
+        if (config.media !== 'keep-playing')
+            this.#media.quiet(config.media);
 
         const panel = new MurmurPanel({collapsed: !config.showPanel});
         panel.destination = focusTracker.current();
@@ -223,6 +228,7 @@ export class Dictation {
     #stop(): void {
         this.#endHold();
         this.#clearCountdown();
+        this.#media.restore();
         if (this.#panel) {
             this.#panel.status = 'Finishing…';
             this.#panel.countdown = '';
@@ -239,6 +245,7 @@ export class Dictation {
     #endListening(): void {
         this.#endHold();
         this.#clearCountdown();
+        this.#media.restore();
         this.#indicator?.destroy();
         this.#indicator = null;
         this.#focusTracker.onChanged = null;

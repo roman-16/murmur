@@ -1,16 +1,26 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import type Gvc from 'gi://Gvc';
 
 import {fromAsync} from '../async.js';
 import {errorMessage, isCancelled} from '../errors.js';
+import {CLIENT_NAME} from './audio.js';
 
 const BUS = 'org.freedesktop.DBus';
 const PATH = '/org/mpris/MediaPlayer2';
 const PLAYER = 'org.mpris.MediaPlayer2.Player';
 const ROOT = 'org.mpris.MediaPlayer2';
 const PREFIX = `${ROOT}.`;
+const STATUSES = ['Paused', 'Playing', 'Stopped'] as const;
 
-export type Player = {app: string; artist: string | null; playing: boolean; title: string | null};
+export type Player = {
+    app: string;
+    artist: string | null;
+    canPause: boolean;
+    name: string;
+    status: typeof STATUSES[number];
+    title: string | null;
+};
 
 type Watched = {changedId: number; player: Gio.DBusProxy; root: Gio.DBusProxy};
 
@@ -37,13 +47,18 @@ export class MediaPlayers {
                 else
                     media.#remove(name);
             });
-        const listed = await fromAsync(
-            callback => Gio.DBus.session.call(BUS, '/org/freedesktop/DBus', BUS, 'ListNames',
-                null, new GLib.VariantType('(as)'), Gio.DBusCallFlags.NONE, -1,
-                media.#cancellable, callback),
-            result => Gio.DBus.session.call_finish(result));
-        const [names] = listed.deepUnpack() as [string[]];
-        await Promise.all(names.filter(name => name.startsWith(PREFIX)).map(name => media.#add(name)));
+        try {
+            const listed = await fromAsync(
+                callback => Gio.DBus.session.call(BUS, '/org/freedesktop/DBus', BUS, 'ListNames',
+                    null, new GLib.VariantType('(as)'), Gio.DBusCallFlags.NONE, -1,
+                    media.#cancellable, callback),
+                result => Gio.DBus.session.call_finish(result));
+            const [names] = listed.deepUnpack() as [string[]];
+            await Promise.all(names.filter(name => name.startsWith(PREFIX)).map(name => media.#add(name)));
+        } catch (error) {
+            media.destroy();
+            throw error;
+        }
         return media;
     }
 
@@ -56,6 +71,7 @@ export class MediaPlayers {
             const metadata =
                 (player.get_cached_property('Metadata')?.recursiveUnpack() ?? {}) as Record<string, unknown>;
             const identity = root.get_cached_property('Identity')?.unpack();
+            const status = player.get_cached_property('PlaybackStatus')?.unpack();
             const title = metadata['xesam:title'];
             const artists = metadata['xesam:artist'];
             const artist = Array.isArray(artists)
@@ -64,10 +80,20 @@ export class MediaPlayers {
             return {
                 app: typeof identity === 'string' && identity ? identity : name.slice(PREFIX.length),
                 artist: artist || null,
-                playing: player.get_cached_property('PlaybackStatus')?.unpack() === 'Playing',
+                canPause: player.get_cached_property('CanPause')?.unpack() === true,
+                name,
+                status: STATUSES.find(each => each === status) ?? 'Stopped',
                 title: typeof title === 'string' && title.trim() ? title : null,
             };
         });
+    }
+
+    pause(name: string): void {
+        this.#call(name, 'Pause');
+    }
+
+    play(name: string): void {
+        this.#call(name, 'Play');
     }
 
     destroy(): void {
@@ -79,6 +105,17 @@ export class MediaPlayers {
         for (const name of this.#watched.keys())
             this.#remove(name);
         this.onChanged = null;
+    }
+
+    #call(name: string, method: string): void {
+        const player = this.#watched.get(name)?.player;
+        player?.call(method, null, Gio.DBusCallFlags.NONE, -1, null, (_proxy, result) => {
+            try {
+                player.call_finish(result);
+            } catch (error) {
+                console.debug(`murmur: media player ${name}: ${method}: ${errorMessage(error)}`);
+            }
+        });
     }
 
     async #add(name: string): Promise<void> {
@@ -111,4 +148,19 @@ export class MediaPlayers {
         this.#watched.delete(name);
         this.onChanged?.();
     }
+}
+
+export function appOf(stream: Gvc.MixerStream): string | null {
+    if (stream.is_virtual || isMurmurs(stream))
+        return null;
+    return stream.get_name() || stream.get_application_id() || null;
+}
+
+function isMurmurs(stream: Gvc.MixerStream): boolean {
+    return stream.get_description() === CLIENT_NAME;
+}
+
+export function sameApp(first: string, second: string): boolean {
+    const [one, other] = [first.toLowerCase(), second.toLowerCase()];
+    return one.includes(other) || other.includes(one);
 }

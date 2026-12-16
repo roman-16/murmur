@@ -14,8 +14,7 @@ import {type Head, logLine} from '../context-log.js';
 import {errorMessage} from '../errors.js';
 import {appendPrivately} from '../files.js';
 import type {Happened, Moment} from '../transcript.js';
-import {CLIENT_NAME} from './audio.js';
-import {MediaPlayers} from './media.js';
+import {appOf, MediaPlayers, sameApp} from './media.js';
 
 const LEVEL_METERS = ['org.gnome.VolumeControl', 'org.PulseAudio.pavucontrol'];
 const TICK_MS = 1000;
@@ -151,7 +150,7 @@ export class ContextWatch {
 
         const players = this.#media?.players ?? [];
         const playing = new Map<string, Presence>();
-        for (const player of players.filter(each => each.playing)) {
+        for (const player of players.filter(each => each.status === 'Playing')) {
             playing.set(player.app.toLowerCase(), {
                 off: {app: player.app, kind: 'stopped'},
                 on: {app: player.app, artist: player.artist, kind: 'playing', title: player.title},
@@ -349,21 +348,6 @@ function windowMoment(kind: 'focused' | 'open', window: Meta.Window): Moment {
     const app = Shell.WindowTracker.get_default().get_window_app(window)?.get_name() ||
         window.get_wm_class() || '';
     return {app, kind, title: window.get_title() ?? ''};
-}
-
-function appOf(stream: Gvc.MixerStream): string | null {
-    if (stream.is_virtual || isMurmurs(stream))
-        return null;
-    return stream.get_name() || stream.get_application_id() || null;
-}
-
-function isMurmurs(stream: Gvc.MixerStream): boolean {
-    return stream.get_description() === CLIENT_NAME;
-}
-
-function sameApp(first: string, second: string): boolean {
-    const [one, other] = [first.toLowerCase(), second.toLowerCase()];
-    return one.includes(other) || other.includes(one);
 }
 
 function descriptionOf(stream: Gvc.MixerStream | null): string | null {

@@ -133,6 +133,20 @@ Seconds of uninterrupted silence that end a dictation. 0 keeps it listening unti
 
 Silence is measured in audio time rather than wall-clock time, so a slow network cannot be mistaken for a pause. Anything quieter than roughly 1% of full scale counts as silence, so a noisy room may need a longer setting, or none.
 
+### Media while dictating
+
+What a browser, a music player or any other application with media controls does while you dictate, when it is playing as the dictation starts. **Play quieter** by default.
+
+| | |
+| --- | --- |
+| **Keep playing** | Nothing changes |
+| **Pause** | It pauses as the dictation starts and plays on from there once the microphone closes. A player that offers no pause keeps playing |
+| **Play quieter** | It fades half way down its own volume within a quarter of a second, and back up once the microphone closes |
+
+It comes back the moment the microphone closes, however the dictation ends - stopped, cancelled with `Esc`, failed, or the screen locked - rather than once the words are typed. Only what was playing as the dictation started is touched: a player you start during it, or one already paused, is left as it is, and so is one you play, stop or turn up or down yourself while you dictate. An application playing without media controls, such as a game or a call, is never touched, and neither is anything while you record, since a recording records what plays.
+
+**Play quieter** lowers the application's own volume, the one GNOME Settings shows under Sound, so a browser plays all its tabs quieter, a call in another tab included, and a stream the player opens during the dictation is quieter too. Should GNOME Shell crash mid-dictation, the application stays half way down, and PipeWire remembers that for it until you move its volume once.
+
 ### Text insertion
 
 Not a setting but a live check, at the top of the **Text insertion** group. **Typing with dotool** means Murmur types with dotool. **Typing with the virtual keyboard** means it cannot, and the row names the reason - dotool missing, `/dev/uinput` missing, your user not in the right group, or a group membership that needs a fresh login - beside a refresh button and a help button that opens [the dotool section](text-insertion.md#dotool) of Where the text goes.
@@ -282,6 +296,7 @@ gsettings set org.gnome.shell.extensions.murmur typing-speed 500
 | `local-model` | string | empty | The full path of a speech model the engine runs |
 | `local-model-settings` | dictionary | empty | For each model file's full path, the settings changed from the engine's own: `language`, `live`, `settle`, `pnc`, `itn`, `transcript_style` (`clean` or `verbatim`), or the family's own as `ParakeetBufferedStreamOptions.right_ms` |
 | `max-dictation-seconds` | integer | 600 | 15 to 86400, and to 600 in the preferences while Mistral, OpenRouter or This computer is selected |
+| `media-while-dictating` | `keep-playing`, `pause` or `quieter` | `quieter` | |
 | `mistral-api-key` | string | empty | |
 | `names-and-terms` | string list | empty | |
 | `openrouter-api-key` | string | empty | |

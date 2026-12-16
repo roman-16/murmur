@@ -338,6 +338,7 @@ export default class Probe extends Extension {
         await this.#checkRecordingPill(RecordingIndicator);
         const recorded = await this.#checkAudio(murmur.path);
         await this.#checkContext(murmur.path);
+        await this.#checkMediaWhileDictating(murmur.path);
         await this.#checkBus(murmur, recorded);
         recorded?.delete(null);
         this.#report();
@@ -1128,6 +1129,133 @@ export default class Probe extends Extension {
             JSON.stringify(of('lock').map(moment => moment.on)) === '[true,false]', detail);
     }
 
+    async #checkMediaWhileDictating(path) {
+        const {MediaQuieter} = await import(`file://${path}/lib/shell/media-quieter.js`);
+        const {getMixerControl} = await import('resource:///org/gnome/shell/ui/status/volume.js');
+        const {default: Gst} = await import('gi://Gst');
+        Gst.init(null);
+        const app = 'Murmur Probe';
+        const media = this.#mediaPlayer(app);
+        const mixer = getMixerControl();
+        const quieter = new MediaQuieter();
+        const playing = [];
+        const play = async () => {
+            const known = new Set(mixer.get_sink_inputs().map(each => each.get_id()));
+            const pipeline = Gst.parse_launch('audiotestsrc wave=silence is-live=true ! ' +
+                'audio/x-raw,format=S16LE,rate=48000,channels=1 ! pulsesink name=sink');
+            pipeline.get_by_name('sink').set_property('client-name', app);
+            pipeline.set_state(Gst.State.PLAYING);
+            playing.push(pipeline);
+            const added = () => mixer.get_sink_inputs()
+                .find(each => each.get_name() === app && !known.has(each.get_id())) ?? null;
+            await this.#until(added, 30);
+            return {pipeline, stream: added()};
+        };
+        const stop = pipeline => pipeline.set_state(Gst.State.NULL);
+        let full = 0;
+        let stream = null;
+        try {
+            await this.#settle();
+            quieter.quiet('pause');
+            this.#ok('a dictation pauses a player that is playing',
+                await this.#until(() => media.status() === 'Paused'), media.calls());
+            quieter.restore();
+            this.#ok('a paused player plays again once the dictation ends',
+                await this.#until(() => media.status() === 'Playing'), media.calls());
+
+            quieter.quiet('pause');
+            await this.#until(() => media.status() === 'Paused');
+            media.become('Stopped');
+            await this.#settle();
+            quieter.restore();
+            await this.#settle();
+            this.#ok('a player stopped during the dictation stays stopped',
+                media.status() === 'Stopped', media.calls());
+
+            media.become('Paused');
+            const called = media.called();
+            quieter.quiet('pause');
+            await this.#settle();
+            quieter.restore();
+            await this.#settle();
+            this.#ok('a player paused before the dictation stays paused',
+                media.status() === 'Paused' && media.called() === called, media.calls());
+            media.become('Playing');
+
+            let first = await play();
+            stream = first.stream;
+            if (!stream) {
+                this.#fail('a dictation plays a player quieter', 'its stream never reached the mixer');
+                return;
+            }
+            full = stream.volume;
+            const near = (volume, target) => Math.abs(volume - target) <= 64;
+            const heard = (each = stream) => `${each?.volume} of ${full}`;
+
+            quieter.quiet('quieter');
+            this.#ok('a dictation fades a playing player half way down its volume',
+                full > 0 && await this.#until(() => near(stream.volume, full / 2)), heard());
+            quieter.restore();
+            this.#ok('the player fades back to its own volume once the dictation ends',
+                await this.#until(() => near(stream.volume, full)), heard());
+
+            quieter.quiet('quieter');
+            await this.#until(() => near(stream.volume, full / 2));
+            const own = Math.round(full / 3);
+            stream.volume = own;
+            stream.push_volume();
+            await this.#settle();
+            quieter.restore();
+            await this.#settle(800);
+            this.#ok('a volume changed during the dictation stays as it was set',
+                near(stream.volume, own), `${stream.volume}, set to ${own}`);
+            stream.volume = full;
+            stream.push_volume();
+            await this.#until(() => near(stream.volume, full));
+
+            quieter.quiet('quieter');
+            await this.#until(() => near(stream.volume, full / 2));
+            const second = await play();
+            this.#ok('a stream the player opens during the dictation is quiet too',
+                second.stream !== null && await this.#until(() => near(second.stream.volume, full / 2)),
+                heard(second.stream));
+            quieter.restore();
+            this.#ok('a stream opened during the dictation comes back up with the rest',
+                second.stream !== null && await this.#until(() => near(second.stream.volume, full)),
+                heard(second.stream));
+            stop(second.pipeline);
+
+            quieter.quiet('quieter');
+            await this.#until(() => near(stream.volume, full / 2));
+            quieter.destroy();
+            this.#ok('ending the quiet at once puts the volume straight back',
+                near(stream.volume, full), heard());
+
+            quieter.quiet('quieter');
+            await this.#until(() => near(stream.volume, full / 2));
+            const closedId = stream.get_id();
+            stop(first.pipeline);
+            await this.#until(() => !mixer.get_sink_inputs().some(each => each.get_id() === closedId), 30);
+            quieter.restore();
+            await this.#settle();
+            first = await play();
+            stream = first.stream;
+            this.#ok('an application whose stream closed while quiet plays its next one at its own volume',
+                stream !== null && await this.#until(() => near(stream.volume, full)), heard());
+        } catch (error) {
+            this.#fail('a dictation quiets what plays', `${error}`);
+        } finally {
+            quieter.destroy();
+            if (stream && full > 0) {
+                stream.volume = full;
+                stream.push_volume();
+                await this.#settle();
+            }
+            playing.forEach(stop);
+            media.release();
+        }
+    }
+
     async #murmurStreams() {
         const process = Gio.Subprocess.new(['pw-dump'],
             Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
@@ -1151,29 +1279,54 @@ export default class Probe extends Extension {
             Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
     }
 
-    #mediaPlayer() {
+    #mediaPlayer(identity = 'Murmur Probe') {
+        const calls = [];
+        let status = 'Playing';
+        let player = null;
+        const become = value => {
+            status = value;
+            player?.emit_property_changed('PlaybackStatus', new GLib.Variant('s', value));
+        };
         const root = Gio.DBusExportedObject.wrapJSObject(
             '<node><interface name="org.mpris.MediaPlayer2">' +
             '<property name="Identity" type="s" access="read"/>' +
             '</interface></node>',
-            {Identity: 'Murmur Probe'});
-        const player = Gio.DBusExportedObject.wrapJSObject(
+            {Identity: identity});
+        player = Gio.DBusExportedObject.wrapJSObject(
             '<node><interface name="org.mpris.MediaPlayer2.Player">' +
-            '<property name="PlaybackStatus" type="s" access="read"/>' +
+            '<method name="Pause"/>' +
+            '<method name="Play"/>' +
+            '<property name="CanPause" type="b" access="read"/>' +
             '<property name="Metadata" type="a{sv}" access="read"/>' +
+            '<property name="PlaybackStatus" type="s" access="read"/>' +
             '</interface></node>',
             {
+                CanPause: true,
                 Metadata: {
                     'xesam:artist': new GLib.Variant('as', ['The Probes']),
                     'xesam:title': new GLib.Variant('s', 'Probe tune'),
                 },
-                PlaybackStatus: 'Playing',
+                Pause: () => {
+                    calls.push('Pause');
+                    become('Paused');
+                },
+                Play: () => {
+                    calls.push('Play');
+                    become('Playing');
+                },
+                get PlaybackStatus() {
+                    return status;
+                },
             });
         root.export(Gio.DBus.session, '/org/mpris/MediaPlayer2');
         player.export(Gio.DBus.session, '/org/mpris/MediaPlayer2');
         let ownerId = Gio.bus_own_name_on_connection(Gio.DBus.session,
             'org.mpris.MediaPlayer2.MurmurProbe', Gio.BusNameOwnerFlags.NONE, null, null);
         return {
+            become,
+            calls: () => calls.join(', ') || 'no calls',
+            called: () => calls.length,
+            status: () => status,
             release: () => {
                 if (!ownerId)
                     return;
