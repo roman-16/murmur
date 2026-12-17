@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Adding a version section here is what publishes a release, so this file is the one place a version is decided: see [Releasing](CONTRIBUTING.md#releasing). Versions that shipped before this file existed are on the [releases page](https://github.com/roman-16/murmur/releases).
 
+## [2.7.0] - 2026-12-17
+
+### Highlights
+
+- **Hold to talk** - hold **Super+Space** while you speak and let go, and a few words take one gesture; a tap still listens until you press it again. The dictation shortcut can also be a key on its own, such as Right Ctrl.
+- **A bubble instead of the panel** - a dictation shows a small bubble with a waveform of your voice and the newest words under it. It takes no key or click and fades while the pointer is near, and **Stop**, **Stop and copy** and **Cancel** are in the top-bar indicator's menu.
+- **Media steps aside** - whatever is playing as you start dictating fades half way down and comes back once the microphone closes. **Media while dictating** on the Dictation page pauses it instead, or leaves it alone.
+
+### Added
+
+- Holding the dictation shortcut for half a second or more stops the dictation when you let go. A tap still listens until you press it again.
+- The dictation shortcut can be a modifier on its own, such as Right Ctrl or AltGr: in the preferences, press and release it with nothing else. It counts only when pressed alone, so it still works as a modifier with other keys.
+- **Media while dictating** on the Dictation page: **Play quieter**, the default, fades a browser, music player or other app with media controls half way down while you dictate, **Pause** pauses it, and **Keep playing** leaves it alone. The `media-while-dictating` key holds it.
+- **Bubble position** on the Dictation page puts the bubble at the **Bottom** or the **Top**. The `bubble-position` key holds it.
+
+### Changed
+
+- A dictation shows a small bubble with a waveform of your voice in place of the panel, and with Grok or a model on this computer that streams, the newest words under it. It takes no key or click, and fades while the pointer moves near it.
+- Clicking the red indicator in the top bar opens **Stop**, **Stop and copy** and **Cancel** instead of bringing the panel back.
+
+### Removed
+
+- `Enter`, `Ctrl+Enter` and `Esc` as dictation keys: they reach the application in front. Stop, copy or cancel from the indicator's menu, or stop with the dictation shortcut.
+- **Show the panel when a dictation starts** and its `show-panel-on-start` key: the bubble shows with every dictation and takes nothing over.
+- The countdown to **Maximum dictation time**, which still ends a dictation on its own.
+
 ## [2.6.2] - 2026-12-14
 
 ### Changed
