@@ -120,8 +120,9 @@ microphone: Jabra Evolve2 65 Mono
 network: Home
 output: Jabra Evolve2 65 Stereo
 started: 2026-03-26T22:02:34
-transcribed-by: Mistral Voxtral (voxtral-small-transcribe-3)
+transcribed-by: Mistral Voxtral (voxtral-small-transcribe-3-1)
 ---
+
 22:02:34 [focused] Discord: "#general | Valheim crew - Discord"
 22:02:34 [playing] Discord
 22:02:34 [on a call] Discord has the microphone

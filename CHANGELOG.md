@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Adding a version section here is what publishes a release, so this file is the one place a version is decided: see [Releasing](CONTRIBUTING.md#releasing). Versions that shipped before this file existed are on the [releases page](https://github.com/roman-16/murmur/releases).
 
+## [2.8.0] - 2026-12-28
+
+### Changed
+
+- Mistral transcribes dictations and recordings with Voxtral Small Transcribe 3.1, at the same price as before. By Mistral's own measure it makes 45% fewer errors than 3, and it understands Cantonese.
+
 ## [2.7.0] - 2026-12-17
 
 ### Highlights

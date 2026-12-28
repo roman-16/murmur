@@ -6,7 +6,7 @@ Push-to-talk dictation for GNOME on Wayland: TypeScript in `src/`, compiled to p
 
 | After a change to | Run | What it covers |
 | --- | --- | --- |
-| anything under `src/` or `engine/` | `just lint` | `oxlint`, `tsc --noEmit` against the GNOME Shell type definitions, the process boundary between the shell and the preferences, the changelog, and that a changed engine carries a version PyPI does not hold yet |
+| anything | `just lint` | Formats every file dprint covers, then checks: `oxlint`, `tsc --noEmit` against the GNOME Shell type definitions, the process boundary between the shell and the preferences, the changelog, and that a changed engine carries a version PyPI does not hold yet |
 | anything under `src/`, or `metadata.json` | `just review` | Shexli, the checker extensions.gnome.org prints above every review, on the built extension. It fails on any notice but the ones `scripts/review.ts` expects |
 | anything under `src/lib/shell/` | `just test-shell` | The bubble and the pills, built inside a throwaway headless GNOME Shell and moved over and clicked with a real pointer. Takes about half a minute and touches nothing in the session |
 | `CHANGELOG.md`, `src/lib/transcript.ts`, `src/lib/context-log.ts`, `src/lib/transcription/engine-files.ts`, `src/lib/transcription/engine-protocol.ts`, or anything under `engine/` or `scripts/` | `just test` | The parser that decides what gets published, over its rules and the repository's own changelog, how a recording's pieces become a transcript, how what was around it is kept and written, what of the engine is left to download, and how the engine's speech, voices and answers become what Murmur reads |
@@ -15,6 +15,12 @@ Push-to-talk dictation for GNOME on Wayland: TypeScript in `src/`, compiled to p
 Fix every finding before the work counts as done.
 
 The shell half is only really checked by running it. `tsc` type-checks against definitions that lag the shell, so an API that no longer exists still passes; and a synthetic click that never lands makes a test that cannot fail. When adding a check to `scripts/shell-test/`, break the code on purpose first and watch it fail.
+
+## Formatting
+
+- oxc formats only TypeScript and JavaScript, because it has one indent width for every language and the other files use 2 spaces.
+- Markdown tables stay as written, because aligned columns pad every row to the longest cell.
+- dprint formats no Python, because a reformatted `engine/` needs a new version that everyone using This computer would have to download.
 
 ## What extensions.gnome.org reviews
 
@@ -28,6 +34,10 @@ Every release is uploaded to extensions.gnome.org, where a reviewer reads the bu
 - Nothing survives `disable()` in memory. What a recording needs across it is the `interrupted-recording` setting.
 - The zip carries no Python: the reviewers do not review it, and `just review` fails on a `.py` in `dist/`. This computer's engine is `engine/`, the `murmur-engine` package on PyPI, Python because GJS cannot call the engine's C library. Its process lives for one job and is ended through the cancellable of whoever started it.
 - The engine is downloaded only after someone presses **Download**, in the preferences or on a notification, and only by the extension's own JavaScript, from the URLs and checksums in `engine.json`: the guidelines allow modules from PyPI only on an explicit user action, and with the engine making no connection of its own, the reviewed code is all that touches the network.
+
+## Mistral
+
+The Mistral model is pinned by version, because Mistral's API lists no alias for its newest one; an upgrade checks it too.
 
 ## This computer
 
@@ -89,9 +99,6 @@ The dictation shortcut may be a modifier on its own, such as Right Ctrl, and the
 
 ## After a push
 
-A push is not done until its runs are. After every `git push`, watch the runs on the pushed commit to their end and report what each concluded.
-
-- `gh run list --commit <sha>` lists them and `gh run watch <id> --exit-status` follows one. Both only read, so neither needs approval.
-- On `main`, **Release** starts only once **Check** has completed, so it is not in the list right after the push: watch Check, then find the Release run that follows it and watch that too.
+- On `main`, **Release** starts only once **Check** has completed, so its run does not exist yet right after the push: watch Check, then find the Release run that follows it and watch that too.
 - When the push carries a version section, that Release run is the release. Confirm the tag, the GitHub release, the `extensions-website` job, which is the upload to extensions.gnome.org, and the `flake` job's commit to `main`, which leaves the local `main` one commit behind.
-- Report a failed run with its failing step's log, `gh run view <id> --log-failed`, and never re-run one without approval. When `extensions-website` alone failed, re-running that one job is the fix: re-running the whole workflow finds the release published and does nothing.
+- Never re-run a failed run without approval. When `extensions-website` alone failed, re-running that one job is the fix: re-running the whole workflow finds the release published and does nothing.

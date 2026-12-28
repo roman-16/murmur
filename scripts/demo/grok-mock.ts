@@ -14,8 +14,7 @@ const streams = new WeakMap<object, Streaming>();
 const server = Bun.serve({
     port: Number(process.env.DEMO_MOCK_PORT ?? 0),
     fetch(request, self) {
-        if (self.upgrade(request))
-            return undefined;
+        if (self.upgrade(request)) return undefined;
         return new Response('murmur demo mock');
     },
     websocket: {
@@ -25,13 +24,11 @@ const server = Bun.serve({
         },
         close(socket) {
             const stream = streams.get(socket);
-            if (stream?.timer)
-                clearInterval(stream.timer);
+            if (stream?.timer) clearInterval(stream.timer);
         },
         message(socket, raw) {
             const stream = streams.get(socket);
-            if (!stream)
-                return;
+            if (!stream) return;
 
             if (typeof raw !== 'string') {
                 stream.timer ??= setInterval(() => {
@@ -41,7 +38,14 @@ const server = Bun.serve({
                         return;
                     }
                     const text = stream.words.slice(0, ++stream.index).join(' ');
-                    socket.send(JSON.stringify({is_final: false, start: 0, text, type: 'transcript.partial'}));
+                    socket.send(
+                        JSON.stringify({
+                            is_final: false,
+                            start: 0,
+                            text,
+                            type: 'transcript.partial',
+                        }),
+                    );
                 }, DELTA_MS);
                 return;
             }

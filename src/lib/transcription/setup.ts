@@ -25,9 +25,8 @@ export async function setupNeeded(provider: ProviderConfig, engine: Engine): Pro
         case 'ready':
             break;
     }
-    if (!provider.model)
-        return {kind: 'model'};
-    if (!await exists(Gio.File.new_for_path(provider.model)))
+    if (!provider.model) return {kind: 'model'};
+    if (!(await exists(Gio.File.new_for_path(provider.model))))
         return {kind: 'model-gone', path: provider.model};
     return null;
 }
@@ -44,7 +43,10 @@ export function setupMessage(setup: Setup): SetupMessage {
                     : 'Download the engine to transcribe on this computer',
             };
         case 'key':
-            return {body: null, title: `Set your ${setup.vendor} API key in the extension preferences`};
+            return {
+                body: null,
+                title: `Set your ${setup.vendor} API key in the extension preferences`,
+            };
         case 'model':
             return {body: null, title: 'Choose a model file in the extension preferences'};
         case 'model-gone':

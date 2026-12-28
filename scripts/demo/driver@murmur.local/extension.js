@@ -23,12 +23,14 @@ export default class DemoDriver extends Extension {
 
         this.#whenStaged(() => {
             this.#mark('DEMO_READY_FILE');
-            this.#whenRecording(() => this.#at(LEAD_MS, () => {
-                this.#speak();
-                this.#dictate();
-                this.#at(RECORD_MS, () => this.#dictate());
-                this.#at(RECORD_MS + INSERT_MS, () => this.#mark('DEMO_DONE_FILE'));
-            }));
+            this.#whenRecording(() =>
+                this.#at(LEAD_MS, () => {
+                    this.#speak();
+                    this.#dictate();
+                    this.#at(RECORD_MS, () => this.#dictate());
+                    this.#at(RECORD_MS + INSERT_MS, () => this.#mark('DEMO_DONE_FILE'));
+                }),
+            );
         });
     }
 
@@ -37,8 +39,7 @@ export default class DemoDriver extends Extension {
             Main.overview.disconnect(this.#overviewId);
             this.#overviewId = 0;
         }
-        for (const id of this.#timeouts)
-            GLib.source_remove(id);
+        for (const id of this.#timeouts) GLib.source_remove(id);
         this.#timeouts = [];
         this.#voice?.force_exit();
         this.#voice = null;
@@ -57,10 +58,10 @@ export default class DemoDriver extends Extension {
     // a thumbnail, and the recorder films from its first frame, so it is told
     // to start only once that window has the focus on a desktop of its own.
     #whenStaged(action) {
-        if (Main.overview.visible)
-            Main.overview.hide();
+        if (Main.overview.visible) Main.overview.hide();
 
-        const window = global.get_window_actors()
+        const window = global
+            .get_window_actors()
             .map(actor => actor.meta_window)
             .find(candidate => candidate.window_type === Meta.WindowType.NORMAL);
 
@@ -90,7 +91,9 @@ export default class DemoDriver extends Extension {
             return;
         }
         this.#voice = Gio.Subprocess.new(
-            ['pw-cat', '--playback', '--target', target, voice], Gio.SubprocessFlags.NONE);
+            ['pw-cat', '--playback', '--target', target, voice],
+            Gio.SubprocessFlags.NONE,
+        );
     }
 
     // A virtual keyboard cannot reach a compositor keybinding while a client
@@ -107,7 +110,6 @@ export default class DemoDriver extends Extension {
 
     #mark(variable) {
         const marker = GLib.getenv(variable);
-        if (marker)
-            GLib.file_set_contents(marker, '');
+        if (marker) GLib.file_set_contents(marker, '');
     }
 }

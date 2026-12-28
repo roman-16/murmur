@@ -19,7 +19,10 @@ const ENTRY_LINES = 3;
 const SETTLE_MS = 200;
 
 export function makeHistoryPage(
-    window: Adw.PreferencesWindow, settings: Gio.Settings, history: History): Adw.PreferencesPage {
+    window: Adw.PreferencesWindow,
+    settings: Gio.Settings,
+    history: History,
+): Adw.PreferencesPage {
     const page = new Adw.PreferencesPage({
         icon_name: 'document-open-recent-symbolic',
         name: 'history',
@@ -30,8 +33,9 @@ export function makeHistoryPage(
     const keeping = new Adw.PreferencesGroup();
     const remember = new Adw.SwitchRow({
         title: _('Remember what I dictate'),
-        subtitle: _('In plain text, in %s. A field the application reports as a password is never kept')
-            .replace('%s', placeOf(Gio.File.new_for_path(history.path))),
+        subtitle: _(
+            'In plain text, in %s. A field the application reports as a password is never kept',
+        ).replace('%s', placeOf(Gio.File.new_for_path(history.path))),
     });
     settings.bind(Key.rememberDictations, remember, 'active', Gio.SettingsBindFlags.DEFAULT);
     keeping.add(remember);
@@ -59,7 +63,10 @@ export function makeHistoryPage(
 }
 
 class DictationList {
-    readonly box = new Gtk.ListBox({css_classes: ['boxed-list'], selection_mode: Gtk.SelectionMode.NONE});
+    readonly box = new Gtk.ListBox({
+        css_classes: ['boxed-list'],
+        selection_mode: Gtk.SelectionMode.NONE,
+    });
     readonly clearRow = new Adw.ButtonRow({title: _('Clear history…')});
 
     readonly #history: History;
@@ -83,8 +90,7 @@ class DictationList {
     async reload(): Promise<void> {
         const current = ++this.#generation;
         const entries = await this.#history.newestFirst();
-        if (current !== this.#generation)
-            return;
+        if (current !== this.#generation) return;
         this.#entries = entries;
         this.show();
     }
@@ -98,7 +104,9 @@ class DictationList {
     show(): void {
         const query = this.#query.toLocaleLowerCase();
         const kept = this.#entries.slice(0, this.#settings.get_int(Key.keptDictations));
-        this.#matching = query ? kept.filter(entry => entry.text.toLocaleLowerCase().includes(query)) : kept;
+        this.#matching = query
+            ? kept.filter(entry => entry.text.toLocaleLowerCase().includes(query))
+            : kept;
         this.clearRow.sensitive = this.#entries.length > 0;
 
         const count = Math.max(this.#shown, BATCH);
@@ -120,8 +128,7 @@ class DictationList {
         for (const entry of this.#matching.slice(this.#shown, count))
             this.box.append(this.#row(entry));
         this.#shown = Math.min(count, this.#matching.length);
-        if (this.#shown >= this.#matching.length)
-            return;
+        if (this.#shown >= this.#matching.length) return;
 
         const more = new Adw.ButtonRow({title: _('Show older dictations')});
         more.connect('activated', () => this.#showUpTo(this.#shown + BATCH));
@@ -139,10 +146,12 @@ class DictationList {
             // ampersand, and a row that parses it would drop half the sentence.
             use_markup: false,
         });
-        row.add_suffix(new Gtk.Image({
-            icon_name: 'edit-copy-symbolic',
-            valign: Gtk.Align.CENTER,
-        }));
+        row.add_suffix(
+            new Gtk.Image({
+                icon_name: 'edit-copy-symbolic',
+                valign: Gtk.Align.CENTER,
+            }),
+        );
         const remove = new Gtk.Button({
             has_frame: false,
             icon_name: 'user-trash-symbolic',
@@ -156,8 +165,7 @@ class DictationList {
     }
 
     #emptyRow(): Adw.ActionRow {
-        if (this.#query)
-            return new Adw.ActionRow({title: _('No dictations match')});
+        if (this.#query) return new Adw.ActionRow({title: _('No dictations match')});
         return new Adw.ActionRow({
             subtitle_lines: 0,
             title: this.#settings.get_boolean(Key.rememberDictations)
@@ -172,8 +180,7 @@ class DictationList {
         this.#matching = this.#matching.filter(other => other !== entry);
         this.#shown--;
         this.box.remove(row);
-        if (this.#matching.length === 0)
-            this.show();
+        if (this.#matching.length === 0) this.show();
 
         try {
             await this.#history.forget(entry);
@@ -198,9 +205,9 @@ class DictationList {
         dialog.add_response('delete', _('Delete'));
         dialog.set_response_appearance('delete', Adw.ResponseAppearance.DESTRUCTIVE);
         dialog.connect('response', (_dialog: Adw.AlertDialog, response: string) => {
-            if (response !== 'delete')
-                return;
-            void this.#history.clear()
+            if (response !== 'delete') return;
+            void this.#history
+                .clear()
                 .catch(error => console.error(`murmur: history: ${errorMessage(error)}`))
                 .then(() => this.reload());
         });
@@ -216,8 +223,7 @@ function copy(window: Adw.PreferencesWindow, text: string): void {
     value.set_string(text);
 
     const clipboard = Gdk.Display.get_default()?.get_clipboard();
-    if (!clipboard)
-        return;
+    if (!clipboard) return;
     clipboard.set_content(Gdk.ContentProvider.new_for_value(value));
     toast(window, _('Copied to the clipboard'));
 }
@@ -231,8 +237,7 @@ function watch(page: Adw.PreferencesPage, history: History, reload: () => Promis
     let settleId = 0;
 
     const clearSettle = () => {
-        if (!settleId)
-            return;
+        if (!settleId) return;
         GLib.source_remove(settleId);
         settleId = 0;
     };
@@ -255,21 +260,17 @@ function watch(page: Adw.PreferencesPage, history: History, reload: () => Promis
 function when(at: string): string {
     const spoken: GLib.DateTime | null = GLib.DateTime.new_from_iso8601(at, null);
     const local = spoken?.to_local();
-    if (!local)
-        return '';
+    if (!local) return '';
 
     const now = GLib.DateTime.new_now_local();
     const time = local.format('%H:%M') ?? '';
-    if (sameDay(local, now))
-        return _('Today %s').replace('%s', time);
+    if (sameDay(local, now)) return _('Today %s').replace('%s', time);
 
     const yesterday = now.add_days(-1);
-    if (yesterday && sameDay(local, yesterday))
-        return _('Yesterday %s').replace('%s', time);
+    if (yesterday && sameDay(local, yesterday)) return _('Yesterday %s').replace('%s', time);
     return local.format('%d.%m.%Y %H:%M') ?? '';
 }
 
 function sameDay(one: GLib.DateTime, other: GLib.DateTime): boolean {
-    return one.get_year() === other.get_year() &&
-        one.get_day_of_year() === other.get_day_of_year();
+    return one.get_year() === other.get_year() && one.get_day_of_year() === other.get_day_of_year();
 }

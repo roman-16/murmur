@@ -11,8 +11,7 @@ const SOUNDING = 0.625;
 const sentence = required('DEMO_SENTENCE');
 const wordMs = Number(required('DEMO_DELTA_MS'));
 const path = process.argv[2];
-if (!path)
-    throw new Error('usage: bun scripts/demo/voice.ts <file.wav>');
+if (!path) throw new Error('usage: bun scripts/demo/voice.ts <file.wav>');
 
 let seed = 20261216;
 function random(): number {
@@ -21,16 +20,16 @@ function random(): number {
 }
 
 const words = sentence.split(' ');
-const samples = new Int16Array(Math.round((LEAD_MS + words.length * wordMs) * RATE / 1000));
+const samples = new Int16Array(Math.round(((LEAD_MS + words.length * wordMs) * RATE) / 1000));
 
 words.forEach((word, index) => {
-    const start = Math.round((LEAD_MS + index * wordMs) * RATE / 1000);
-    const length = Math.round(wordMs * SOUNDING * RATE / 1000);
+    const start = Math.round(((LEAD_MS + index * wordMs) * RATE) / 1000);
+    const length = Math.round((wordMs * SOUNDING * RATE) / 1000);
     const syllables = Math.max(1, Math.round(word.length / 4));
     const peak = 10 ** ((QUIETEST_DB + random() * (LOUDEST_DB - QUIETEST_DB)) / 20);
     for (let offset = 0; offset < length; offset++) {
-        const arch = Math.sin(Math.PI * ((offset / length * syllables) % 1));
-        const phase = 2 * Math.PI * PITCH_HZ * (start + offset) / RATE;
+        const arch = Math.sin(Math.PI * (((offset / length) * syllables) % 1));
+        const phase = (2 * Math.PI * PITCH_HZ * (start + offset)) / RATE;
         const voiced = 0.6 * Math.sin(phase) + 0.3 * Math.sin(2 * phase) + 0.1 * (random() * 2 - 1);
         samples[start + offset] = Math.round(peak * arch * voiced * 32767);
     }

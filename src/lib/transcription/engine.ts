@@ -4,7 +4,16 @@ import Soup from 'gi://Soup';
 
 import {deferred, fromAsync, wait, whenCancelled} from '../async.js';
 import {cancellation, isCancelled} from '../errors.js';
-import {deleteFile, deleteTree, exists, filesIn, makeDirectory, moveOver, readText, sizeOf} from '../files.js';
+import {
+    deleteFile,
+    deleteTree,
+    exists,
+    filesIn,
+    makeDirectory,
+    moveOver,
+    readText,
+    sizeOf,
+} from '../files.js';
 import {
     type DownloadPlan,
     folderOf,
@@ -18,7 +27,7 @@ import {
     type Pin,
     pinsOf,
     planOf,
-    wantedOn
+    wantedOn,
 } from './engine-files.js';
 import {
     type Answer,
@@ -27,7 +36,7 @@ import {
     lineOf,
     type ModelDescription,
     type ModelSettings,
-    statusOf
+    statusOf,
 } from './engine-protocol.js';
 
 const CHUNK_BYTES = 1 << 20;
@@ -71,15 +80,12 @@ export class Engine {
 
     async state(): Promise<EngineState> {
         const place = await this.#place();
-        if (place.packaged)
-            return {kind: 'ready', packaged: true};
-        if (!place.python)
-            return {kind: 'no-python'};
+        if (place.packaged) return {kind: 'ready', packaged: true};
+        if (!place.python) return {kind: 'no-python'};
         const installed = await installedIn(place.directory);
         if (missingOf(await this.#wanted(), installed).length === 0)
             return {kind: 'ready', packaged: false};
-        if (!await runsEngine(place.python))
-            return {kind: 'no-python'};
+        if (!(await runsEngine(place.python))) return {kind: 'no-python'};
         return {kind: installed.unpacked.size > 0 ? 'outdated' : 'missing'};
     }
 
@@ -89,10 +95,12 @@ export class Engine {
         return planOf(missingOf(await this.#wanted(), installed), installed);
     }
 
-    async install(onProgress: (progress: Progress) => void, cancellable: Gio.Cancellable): Promise<void> {
+    async install(
+        onProgress: (progress: Progress) => void,
+        cancellable: Gio.Cancellable,
+    ): Promise<void> {
         const place = await this.#place();
-        if (!place.python)
-            throw new Error('Install Python 3 to transcribe on this computer');
+        if (!place.python) throw new Error('Install Python 3 to transcribe on this computer');
         const wanted = await this.#wanted();
         const unlock = await lock(place.directory, cancellable);
         try {
@@ -100,8 +108,7 @@ export class Engine {
         } finally {
             await unlock();
         }
-        for (const listener of this.#installed)
-            listener();
+        for (const listener of this.#installed) listener();
     }
 
     onInstalled(listener: () => void): () => void {
@@ -124,37 +131,53 @@ export class Engine {
     }
 
     async start(
-        command: string, request: Record<string, unknown>, options: RunOptions,
-        cancellable: Gio.Cancellable): Promise<EngineRun> {
+        command: string,
+        request: Record<string, unknown>,
+        options: RunOptions,
+        cancellable: Gio.Cancellable,
+    ): Promise<EngineRun> {
         const place = await this.#place();
-        if (!place.python)
-            throw new Error('Install Python 3 to transcribe on this computer');
+        if (!place.python) throw new Error('Install Python 3 to transcribe on this computer');
         const pins = await this.#pins();
         const files = place.directory.get_child('files');
         const helpers = helpersOf(pins);
         const launcher = new Gio.SubprocessLauncher({
-            flags: (options.input ? Gio.SubprocessFlags.STDIN_PIPE : Gio.SubprocessFlags.NONE) |
-                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
+            flags:
+                (options.input ? Gio.SubprocessFlags.STDIN_PIPE : Gio.SubprocessFlags.NONE) |
+                Gio.SubprocessFlags.STDOUT_PIPE |
+                Gio.SubprocessFlags.STDERR_SILENCE,
         });
         launcher.set_cwd(place.directory.get_path() ?? '');
         if (!place.packaged) {
             const site = place.directory.get_child('site');
             const wheels = (await this.#wanted()).filter(isWheel);
-            launcher.setenv('PYTHONPATH',
-                wheels.map(pin => site.get_child(folderOf(pin)).get_path() ?? '').join(':'), true);
+            launcher.setenv(
+                'PYTHONPATH',
+                wheels.map(pin => site.get_child(folderOf(pin)).get_path() ?? '').join(':'),
+                true,
+            );
         }
-        const argv = [place.python, '-m', 'murmur_engine', command, JSON.stringify({
-            ...request,
-            helpers: {
-                speakers: files.get_child(helpers.speakers).get_path(),
-                speech: files.get_child(helpers.speech).get_path(),
-            },
-        })];
+        const argv = [
+            place.python,
+            '-m',
+            'murmur_engine',
+            command,
+            JSON.stringify({
+                ...request,
+                helpers: {
+                    speakers: files.get_child(helpers.speakers).get_path(),
+                    speech: files.get_child(helpers.speech).get_path(),
+                },
+            }),
+        ];
         return new EngineRun(launcher, argv, options, cancellable);
     }
 
-    async #answer(command: string, request: Record<string, unknown>, cancellable: Gio.Cancellable):
-        Promise<Answer> {
+    async #answer(
+        command: string,
+        request: Record<string, unknown>,
+        cancellable: Gio.Cancellable,
+    ): Promise<Answer> {
         const run = await this.start(command, request, {}, cancellable);
         return run.result;
     }
@@ -166,7 +189,8 @@ export class Engine {
             return {directory: packaged, packaged: true, python: python.get_path()};
         return {
             directory: Gio.File.new_for_path(
-                GLib.build_filenamev([GLib.get_user_data_dir(), this.#uuid, 'engine'])),
+                GLib.build_filenamev([GLib.get_user_data_dir(), this.#uuid, 'engine']),
+            ),
             packaged: false,
             python: GLib.find_program_in_path('python3'),
         };
@@ -198,15 +222,17 @@ export class EngineRun {
     #writing: Promise<void> = Promise.resolve();
 
     constructor(
-        launcher: Gio.SubprocessLauncher, argv: string[], options: RunOptions,
-        cancellable: Gio.Cancellable) {
+        launcher: Gio.SubprocessLauncher,
+        argv: string[],
+        options: RunOptions,
+        cancellable: Gio.Cancellable,
+    ) {
         this.#options = options;
         this.#process = launcher.spawnv(argv);
         this.#stdin = options.input ? this.#process.get_stdin_pipe() : null;
         this.#result.promise.catch(() => {});
         this.#release = whenCancelled(cancellable, () => this.#cancel());
-        if (cancellable.is_cancelled())
-            this.#cancel();
+        if (cancellable.is_cancelled()) this.#cancel();
         void this.#read();
     }
 
@@ -216,21 +242,25 @@ export class EngineRun {
 
     write(chunk: Uint8Array): void {
         const stdin = this.#stdin;
-        if (!stdin || chunk.length === 0)
-            return;
+        if (!stdin || chunk.length === 0) return;
         this.#writing = this.#writing.then(() => writeAll(stdin, chunk)).catch(() => {});
     }
 
     end(): void {
         const stdin = this.#stdin;
-        if (!stdin)
-            return;
+        if (!stdin) return;
         this.#stdin = null;
         this.#writing = this.#writing
-            .then(() => fromAsync(
-                callback => stdin.close_async(GLib.PRIORITY_DEFAULT, null, callback),
-                result => stdin.close_finish(result)))
-            .then(() => {}, () => {});
+            .then(() =>
+                fromAsync(
+                    callback => stdin.close_async(GLib.PRIORITY_DEFAULT, null, callback),
+                    result => stdin.close_finish(result),
+                ),
+            )
+            .then(
+                () => {},
+                () => {},
+            );
     }
 
     async #read(): Promise<void> {
@@ -242,14 +272,15 @@ export class EngineRun {
             for (;;) {
                 const [text] = await fromAsync(
                     callback => stdout.read_line_async(GLib.PRIORITY_DEFAULT, null, callback),
-                    result => stdout.read_line_finish_utf8(result));
-                if (text === null)
-                    break;
+                    result => stdout.read_line_finish_utf8(result),
+                );
+                if (text === null) break;
                 this.#take(text);
             }
             await fromAsync(
                 callback => this.#process.wait_async(null, callback),
-                result => this.#process.wait_finish(result));
+                result => this.#process.wait_finish(result),
+            );
             this.#fail(new Error(this.#ending()));
         } catch (error) {
             this.#fail(error);
@@ -265,12 +296,10 @@ export class EngineRun {
                 this.#fail(new Error(line.message));
                 break;
             case 'partial':
-                if (!this.#settled)
-                    this.#options.onPartial?.(line.text);
+                if (!this.#settled) this.#options.onPartial?.(line.text);
                 break;
             case 'result':
-                if (this.#settle())
-                    this.#result.resolve(line.result);
+                if (this.#settle()) this.#result.resolve(line.result);
                 break;
             case undefined:
                 break;
@@ -278,21 +307,18 @@ export class EngineRun {
     }
 
     #fail(error: unknown): void {
-        if (this.#settle())
-            this.#result.reject(error);
+        if (this.#settle()) this.#result.reject(error);
     }
 
     #settle(): boolean {
-        if (this.#settled)
-            return false;
+        if (this.#settled) return false;
         this.#settled = true;
         this.#stdin = null;
         return true;
     }
 
     #cancel(): void {
-        if (this.#settled)
-            return;
+        if (this.#settled) return;
         this.#process.send_signal(SIGTERM);
         this.#fail(cancellation());
     }
@@ -319,29 +345,34 @@ class Meter {
     add(count: number): void {
         this.#done += count;
         const now = GLib.get_monotonic_time();
-        if (now - this.#shown < PROGRESS_MICROSECONDS && this.#done < this.#total)
-            return;
+        if (now - this.#shown < PROGRESS_MICROSECONDS && this.#done < this.#total) return;
         this.#shown = now;
         this.#report({done: this.#done, total: this.#total});
     }
 }
 
 async function installInto(
-    directory: Gio.File, python: string, wanted: Pin[], onProgress: (progress: Progress) => void,
-    cancellable: Gio.Cancellable): Promise<void> {
+    directory: Gio.File,
+    python: string,
+    wanted: Pin[],
+    onProgress: (progress: Progress) => void,
+    cancellable: Gio.Cancellable,
+): Promise<void> {
     const files = directory.get_child('files');
     const site = directory.get_child('site');
     await makeDirectory(files);
     await makeDirectory(site);
     const kept = keptOf(wanted);
-    for (const entry of [...await filesIn(files), ...await filesIn(site)]) {
-        if (!kept.has(entry.get_basename() ?? ''))
-            await deleteTree(entry);
+    for (const entry of [...(await filesIn(files)), ...(await filesIn(site))]) {
+        if (!kept.has(entry.get_basename() ?? '')) await deleteTree(entry);
     }
     const installed = await installedIn(directory);
     const missing = missingOf(wanted, installed);
     const fetched = missing.filter(pin => !isDownloaded(pin, installed));
-    const meter = new Meter(fetched.reduce((total, pin) => total + pin.size, 0), onProgress);
+    const meter = new Meter(
+        fetched.reduce((total, pin) => total + pin.size, 0),
+        onProgress,
+    );
     const session = new Soup.Session({timeout: DOWNLOAD_TIMEOUT_SECONDS, user_agent: 'Murmur'});
     for (const pin of fetched)
         await download(session, pin, files.get_child(pin.name), meter, cancellable);
@@ -350,37 +381,53 @@ async function installInto(
 }
 
 async function download(
-    session: Soup.Session, pin: Pin, target: Gio.File, meter: Meter,
-    cancellable: Gio.Cancellable): Promise<void> {
+    session: Soup.Session,
+    pin: Pin,
+    target: Gio.File,
+    meter: Meter,
+    cancellable: Gio.Cancellable,
+): Promise<void> {
     const host = hostOf(pin.url);
     const message = Soup.Message.new('GET', pin.url);
     const input = await fromAsync(
         callback => session.send_async(message, GLib.PRIORITY_DEFAULT, cancellable, callback),
-        result => session.send_finish(result)).catch((error: unknown) => {
+        result => session.send_finish(result),
+    ).catch((error: unknown) => {
         throw unreachable(error, host);
     });
     const part = target.get_parent()?.get_child(`${pin.name}.part`) ?? target;
     let whole = false;
     try {
         const status = message.get_status();
-        if (status !== Soup.Status.OK)
-            throw new Error(`${host} answered ${status}`);
+        if (status !== Soup.Status.OK) throw new Error(`${host} answered ${status}`);
         const checksum = new GLib.Checksum(GLib.ChecksumType.SHA256);
         const output = await fromAsync(
-            callback => part.replace_async(null, false,
-                Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION,
-                GLib.PRIORITY_DEFAULT, cancellable, callback),
-            result => part.replace_finish(result)).catch(unsaved);
+            callback =>
+                part.replace_async(
+                    null,
+                    false,
+                    Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION,
+                    GLib.PRIORITY_DEFAULT,
+                    cancellable,
+                    callback,
+                ),
+            result => part.replace_finish(result),
+        ).catch(unsaved);
         try {
             for (;;) {
                 const chunk = await fromAsync(
-                    callback => input.read_bytes_async(CHUNK_BYTES, GLib.PRIORITY_DEFAULT, cancellable,
-                        callback),
-                    result => input.read_bytes_finish(result).toArray()).catch((error: unknown) => {
+                    callback =>
+                        input.read_bytes_async(
+                            CHUNK_BYTES,
+                            GLib.PRIORITY_DEFAULT,
+                            cancellable,
+                            callback,
+                        ),
+                    result => input.read_bytes_finish(result).toArray(),
+                ).catch((error: unknown) => {
                     throw unreachable(error, host);
                 });
-                if (chunk.length === 0)
-                    break;
+                if (chunk.length === 0) break;
                 checksum.update(chunk);
                 await writeAll(output, chunk).catch(unsaved);
                 meter.add(chunk.length);
@@ -388,7 +435,8 @@ async function download(
         } finally {
             await fromAsync(
                 callback => output.close_async(GLib.PRIORITY_DEFAULT, null, callback),
-                result => output.close_finish(result)).catch(unsaved);
+                result => output.close_finish(result),
+            ).catch(unsaved);
         }
         if (checksum.get_string() !== pin.sha256)
             throw new Error(`The download from ${host} was damaged`);
@@ -397,19 +445,24 @@ async function download(
     } finally {
         await fromAsync(
             callback => input.close_async(GLib.PRIORITY_DEFAULT, null, callback),
-            result => input.close_finish(result)).catch(() => {});
-        if (!whole)
-            await deleteFile(part);
+            result => input.close_finish(result),
+        ).catch(() => {});
+        if (!whole) await deleteFile(part);
     }
 }
 
-async function unpack(python: string, wheel: Gio.File, folder: Gio.File, cancellable: Gio.Cancellable):
-    Promise<void> {
+async function unpack(
+    python: string,
+    wheel: Gio.File,
+    folder: Gio.File,
+    cancellable: Gio.Cancellable,
+): Promise<void> {
     const partial = folder.get_parent()?.get_child(`${folder.get_basename()}.partial`) ?? folder;
     await deleteTree(partial);
     const unpacked = await succeeds(
         [python, '-m', 'zipfile', '--extract', wheel.get_path() ?? '', partial.get_path() ?? ''],
-        cancellable);
+        cancellable,
+    );
     if (!unpacked) {
         await deleteTree(partial);
         throw new Error(`Couldn't unpack ${wheel.get_basename()}`);
@@ -429,35 +482,53 @@ async function installedIn(directory: Gio.File): Promise<Installed> {
 // The lock is a symbolic link to the process that holds it: making one is a
 // single step that fails when it exists, and a holder that died without
 // removing it is seen to be gone.
-async function lock(directory: Gio.File, cancellable: Gio.Cancellable): Promise<() => Promise<void>> {
+async function lock(
+    directory: Gio.File,
+    cancellable: Gio.Cancellable,
+): Promise<() => Promise<void>> {
     await makeDirectory(directory);
     const file = directory.get_child('install.lock');
     const pid: number = new Gio.Credentials().get_unix_pid();
     for (;;) {
         try {
             await fromAsync(
-                callback => file.make_symbolic_link_async(`${pid}`, GLib.PRIORITY_DEFAULT, cancellable,
-                    callback),
-                result => file.make_symbolic_link_finish(result));
+                callback =>
+                    file.make_symbolic_link_async(
+                        `${pid}`,
+                        GLib.PRIORITY_DEFAULT,
+                        cancellable,
+                        callback,
+                    ),
+                result => file.make_symbolic_link_finish(result),
+            );
             return () => deleteFile(file);
         } catch (error) {
-            if (!(error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS)))
+            if (!(
+                error instanceof GLib.Error &&
+                error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS)
+            ))
                 throw error;
         }
         const holder = await holderOf(file);
-        if (holder !== null && await exists(Gio.File.new_for_path(`/proc/${holder}`)))
+        if (holder !== null && (await exists(Gio.File.new_for_path(`/proc/${holder}`))))
             await wait(LOCK_CHECK_SECONDS, cancellable);
-        else
-            await deleteFile(file);
+        else await deleteFile(file);
     }
 }
 
 async function holderOf(file: Gio.File): Promise<string | null> {
     try {
         const info = await fromAsync(
-            callback => file.query_info_async(Gio.FILE_ATTRIBUTE_STANDARD_SYMLINK_TARGET,
-                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, GLib.PRIORITY_DEFAULT, null, callback),
-            result => file.query_info_finish(result));
+            callback =>
+                file.query_info_async(
+                    Gio.FILE_ATTRIBUTE_STANDARD_SYMLINK_TARGET,
+                    Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+                    GLib.PRIORITY_DEFAULT,
+                    null,
+                    callback,
+                ),
+            result => file.query_info_finish(result),
+        );
         const target = info.get_symlink_target();
         return target && /^\d+$/.test(target) ? target : null;
     } catch {
@@ -466,19 +537,25 @@ async function holderOf(file: Gio.File): Promise<string | null> {
 }
 
 async function runsEngine(python: string): Promise<boolean> {
-    const match = /Python (\d+)\.(\d+)/.exec(await outputOf([python, '--version']) ?? '');
+    const match = /Python (\d+)\.(\d+)/.exec((await outputOf([python, '--version'])) ?? '');
     const major = Number(match?.[1] ?? 0);
     const minor = Number(match?.[2] ?? 0);
-    return major > OLDEST_PYTHON.major || (major === OLDEST_PYTHON.major && minor >= OLDEST_PYTHON.minor);
+    return (
+        major > OLDEST_PYTHON.major ||
+        (major === OLDEST_PYTHON.major && minor >= OLDEST_PYTHON.minor)
+    );
 }
 
 async function outputOf(argv: string[]): Promise<string | null> {
     try {
-        const process = Gio.Subprocess.new(argv,
-            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+        const process = Gio.Subprocess.new(
+            argv,
+            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
+        );
         const [, stdout] = await fromAsync(
             callback => process.communicate_utf8_async(null, null, callback),
-            result => process.communicate_utf8_finish(result));
+            result => process.communicate_utf8_finish(result),
+        );
         return process.get_successful() ? stdout : null;
     } catch {
         return null;
@@ -486,18 +563,20 @@ async function outputOf(argv: string[]): Promise<string | null> {
 }
 
 async function succeeds(argv: string[], cancellable: Gio.Cancellable): Promise<boolean> {
-    const process = Gio.Subprocess.new(argv,
-        Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
+    const process = Gio.Subprocess.new(
+        argv,
+        Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE,
+    );
     const release = whenCancelled(cancellable, () => process.send_signal(SIGTERM));
     try {
         await fromAsync(
             callback => process.wait_async(null, callback),
-            result => process.wait_finish(result));
+            result => process.wait_finish(result),
+        );
     } finally {
         release();
     }
-    if (cancellable.is_cancelled())
-        throw cancellation();
+    if (cancellable.is_cancelled()) throw cancellation();
     return process.get_successful();
 }
 
@@ -507,7 +586,7 @@ function unreachable(error: unknown, host: string): unknown {
 
 function unsaved(error: unknown): never {
     if (error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NO_SPACE))
-        throw new Error('Couldn\'t save: the disk is full');
+        throw new Error("Couldn't save: the disk is full");
     throw error;
 }
 
@@ -517,7 +596,8 @@ async function writeAll(stream: Gio.OutputStream, chunk: Uint8Array): Promise<vo
         const bytes = new GLib.Bytes(rest);
         const written = await fromAsync(
             callback => stream.write_bytes_async(bytes, GLib.PRIORITY_DEFAULT, null, callback),
-            result => stream.write_bytes_finish(result));
+            result => stream.write_bytes_finish(result),
+        );
         rest = rest.subarray(written);
     }
 }

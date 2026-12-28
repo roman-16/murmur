@@ -28,8 +28,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Lint, type-check and check the process boundary
+      - name: Format, lint, type-check and check the process boundary
         run: just lint
+
+      - name: Check that formatting changed nothing
+        run: git diff --exit-code
 
       - name: Check the changelog parser
         run: just test

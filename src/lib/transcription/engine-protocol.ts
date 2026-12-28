@@ -41,14 +41,10 @@ export function lineOf(text: string): Line | null {
     } catch {
         return null;
     }
-    if (!isRecord(line))
-        return null;
-    if (typeof line.error === 'string')
-        return {kind: 'error', message: line.error};
-    if (typeof line.partial === 'string')
-        return {kind: 'partial', text: line.partial};
-    if (isRecord(line.result))
-        return {kind: 'result', result: line.result};
+    if (!isRecord(line)) return null;
+    if (typeof line.error === 'string') return {kind: 'error', message: line.error};
+    if (typeof line.partial === 'string') return {kind: 'partial', text: line.partial};
+    if (isRecord(line.result)) return {kind: 'result', result: line.result};
     return null;
 }
 
@@ -70,38 +66,42 @@ export function descriptionOf(answer: Answer): ModelDescription {
 export function statusOf(answer: Answer): EngineStatus {
     if (typeof answer.version !== 'string')
         throw new Error('the engine did not say which version it is');
-    return {device: typeof answer.device === 'string' ? answer.device : null, version: answer.version};
+    return {
+        device: typeof answer.device === 'string' ? answer.device : null,
+        version: answer.version,
+    };
 }
 
 export function spokenText(answer: Answer): string {
-    if (typeof answer.text !== 'string')
-        throw new Error('the engine sent no text back');
+    if (typeof answer.text !== 'string') throw new Error('the engine sent no text back');
     return answer.text;
 }
 
 export function transcribedOf(answer: Answer): Transcribed {
-    if (!Array.isArray(answer.words))
-        throw new Error('the engine sent no words back');
+    if (!Array.isArray(answer.words)) throw new Error('the engine sent no words back');
     const words = answer.words.flatMap((word): Utterance[] => {
-        if (!isRecord(word) || typeof word.text !== 'string')
-            return [];
+        if (!isRecord(word) || typeof word.text !== 'string') return [];
         const start = seconds(word.start);
-        return [{
-            end: Math.max(start, seconds(word.end)),
-            speaker: typeof word.speaker === 'string' ? word.speaker : null,
-            start,
-            text: word.text,
-        }];
+        return [
+            {
+                end: Math.max(start, seconds(word.end)),
+                speaker: typeof word.speaker === 'string' ? word.speaker : null,
+                start,
+                text: word.text,
+            },
+        ];
     });
     return {timed: true, utterances: utterancesOf(words)};
 }
 
 function settingOf(setting: unknown): SettingDescription | null {
-    if (!isRecord(setting) || typeof setting.name !== 'string')
-        return null;
+    if (!isRecord(setting) || typeof setting.name !== 'string') return null;
     const kind = KINDS.find(known => known === setting.kind);
     const value = setting.default;
-    if (!kind || !(typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string'))
+    if (
+        !kind ||
+        !(typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string')
+    )
         return null;
     return {
         choices: strings(setting.choices),

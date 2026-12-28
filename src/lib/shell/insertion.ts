@@ -32,9 +32,7 @@ export function typingPace(charsPerSecond: number): Pace {
     const periodMs = 1000 / charsPerSecond;
     // dotool counts a hold in whole milliseconds, so above a thousand characters
     // a second the only way left to go faster is not to hold at all.
-    const holdMs = periodMs < 1
-        ? 0
-        : Math.min(40, Math.max(1, Math.round(periodMs * 0.4)));
+    const holdMs = periodMs < 1 ? 0 : Math.min(40, Math.max(1, Math.round(periodMs * 0.4)));
     const tickMs = Math.max(TICK_MS, Math.round(periodMs));
     return {
         charsPerTick: Math.max(1, Math.round((charsPerSecond * tickMs) / 1000)),
@@ -45,13 +43,15 @@ export function typingPace(charsPerSecond: number): Pace {
 }
 
 export async function insertText(
-    text: string, pace: Pace, cancellable: Gio.Cancellable): Promise<void> {
+    text: string,
+    pace: Pace,
+    cancellable: Gio.Cancellable,
+): Promise<void> {
     const script = dotoolScript(text, pace);
     const env = dotoolLayoutEnv();
 
     for (const bin of dotoolTiers()) {
-        if (await typeWithDotool(bin, script, env, cancellable))
-            return;
+        if (await typeWithDotool(bin, script, env, cancellable)) return;
     }
     await typeWithVirtualKeyboard(text, pace, cancellable);
 }
@@ -65,41 +65,42 @@ function dotoolScript(text: string, pace: Pace): string {
     let run = '';
 
     [...text].forEach((character, index) => {
-        const characterDelayMs = Math.max(0,
+        const characterDelayMs = Math.max(
+            0,
             Math.round((index + 1) * pace.periodMs) -
-            Math.round(index * pace.periodMs) -
-            pace.holdMs);
+                Math.round(index * pace.periodMs) -
+                pace.holdMs,
+        );
         if (characterDelayMs !== delayMs) {
-            if (run)
-                commands.push(`type ${run}`);
+            if (run) commands.push(`type ${run}`);
             commands.push(`typedelay ${characterDelayMs}`);
             delayMs = characterDelayMs;
             run = '';
         }
         run += character;
     });
-    if (run)
-        commands.push(`type ${run}`);
+    if (run) commands.push(`type ${run}`);
     return `${commands.join('\n')}\n`;
 }
 
 function normalizeForKeyval(text: string): string {
     let normalized = '';
-    for (const character of text)
-        normalized += NORMALIZE.get(character) ?? character;
+    for (const character of text) normalized += NORMALIZE.get(character) ?? character;
     return normalized;
 }
 
 async function typeWithDotool(
-    bin: string, script: string, env: [string, string][],
-    cancellable: Gio.Cancellable): Promise<boolean> {
+    bin: string,
+    script: string,
+    env: [string, string][],
+    cancellable: Gio.Cancellable,
+): Promise<boolean> {
     let process: Gio.Subprocess;
     try {
         const launcher = new Gio.SubprocessLauncher({
             flags: Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
         });
-        for (const [name, value] of env)
-            launcher.setenv(name, value, true);
+        for (const [name, value] of env) launcher.setenv(name, value, true);
         process = launcher.spawnv([bin]);
     } catch (error) {
         console.error(`murmur: ${bin} spawn failed: ${error}`);
@@ -109,11 +110,11 @@ async function typeWithDotool(
     try {
         await fromAsync(
             callback => process.communicate_utf8_async(script, cancellable, callback),
-            result => process.communicate_utf8_finish(result));
+            result => process.communicate_utf8_finish(result),
+        );
         return process.get_successful();
     } catch (error) {
-        if (isCancelled(error))
-            throw error;
+        if (isCancelled(error)) throw error;
         return false;
     }
 }
@@ -121,7 +122,10 @@ async function typeWithDotool(
 // The virtual keyboard can only produce characters on the active layout, so it
 // is the fallback for when no dotool tier is usable.
 function typeWithVirtualKeyboard(
-    text: string, pace: Pace, cancellable: Gio.Cancellable): Promise<void> {
+    text: string,
+    pace: Pace,
+    cancellable: Gio.Cancellable,
+): Promise<void> {
     const seat = global.stage.context.get_backend().get_default_seat();
     const device = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
     const characters = [...normalizeForKeyval(text)];
@@ -145,16 +149,13 @@ function typeWithVirtualKeyboard(
 
         sourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, pace.tickMs, () => {
             for (let typed = 0; typed < pace.charsPerTick && index < characters.length; typed++) {
-                const keyval = Clutter.unicode_to_keysym(
-                    characters[index++]?.codePointAt(0) ?? 0);
-                if (!keyval)
-                    continue;
+                const keyval = Clutter.unicode_to_keysym(characters[index++]?.codePointAt(0) ?? 0);
+                if (!keyval) continue;
                 const time = GLib.get_monotonic_time();
                 device.notify_keyval(time, keyval, Clutter.KeyState.PRESSED);
                 device.notify_keyval(time, keyval, Clutter.KeyState.RELEASED);
             }
-            if (index < characters.length)
-                return GLib.SOURCE_CONTINUE;
+            if (index < characters.length) return GLib.SOURCE_CONTINUE;
 
             sourceId = 0;
             finish();

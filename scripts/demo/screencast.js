@@ -20,8 +20,7 @@ const pipeline = GLib.getenv('DEMO_PIPELINE');
 function appears(file) {
     const deadline = GLib.get_monotonic_time() + TIMEOUT_S * 1000000;
     while (!GLib.file_test(file, GLib.FileTest.EXISTS)) {
-        if (GLib.get_monotonic_time() > deadline)
-            return false;
+        if (GLib.get_monotonic_time() > deadline) return false;
         GLib.usleep(POLL_US);
     }
     return true;
@@ -46,7 +45,8 @@ try {
         'org.gnome.Shell.Screencast',
         '/org/gnome/Shell/Screencast',
         'org.gnome.Shell.Screencast',
-        null);
+        null,
+    );
 } catch (error) {
     printerr(`the screencast service is unreachable: ${error}`);
     System.exit(1);
@@ -56,14 +56,16 @@ try {
 // name it settled on, which is the only reliable way to know what was written.
 function attempt(options) {
     try {
-        const [ok, filename] = proxy.call_sync(
-            'Screencast',
-            new GLib.Variant('(sa{sv})', [path, options]),
-            Gio.DBusCallFlags.NONE,
-            -1,
-            null).deepUnpack();
-        if (ok)
-            GLib.file_set_contents(`${path}.path`, filename);
+        const [ok, filename] = proxy
+            .call_sync(
+                'Screencast',
+                new GLib.Variant('(sa{sv})', [path, options]),
+                Gio.DBusCallFlags.NONE,
+                -1,
+                null,
+            )
+            .deepUnpack();
+        if (ok) GLib.file_set_contents(`${path}.path`, filename);
         return ok;
     } catch {
         return false;
@@ -76,10 +78,10 @@ function attempt(options) {
 function start() {
     const common = {
         'draw-cursor': GLib.Variant.new_boolean(false),
-        'framerate': GLib.Variant.new_int32(framerate),
+        framerate: GLib.Variant.new_int32(framerate),
     };
     const variants = pipeline
-        ? [{...common, 'pipeline': GLib.Variant.new_string(pipeline)}, common]
+        ? [{...common, pipeline: GLib.Variant.new_string(pipeline)}, common]
         : [common];
 
     // The service reports the screen as off-screen until the nested session has
@@ -91,9 +93,11 @@ function start() {
     for (const [index, options] of variants.entries()) {
         for (let tries = 0; tries < budgets[index]; tries++) {
             if (attempt(options)) {
-                print(index === 0 && pipeline
-                    ? 'recording with the quality pipeline'
-                    : 'recording with the default pipeline');
+                print(
+                    index === 0 && pipeline
+                        ? 'recording with the quality pipeline'
+                        : 'recording with the default pipeline',
+                );
                 return true;
             }
             GLib.usleep(POLL_US);
@@ -112,7 +116,6 @@ if (!start()) {
 // same frame however long the service took to agree.
 GLib.file_set_contents(`${path}.recording`, '');
 
-if (!appears(doneFile))
-    printerr('the take did not finish in time');
+if (!appears(doneFile)) printerr('the take did not finish in time');
 
 proxy.call_sync('StopScreencast', null, Gio.DBusCallFlags.NONE, -1, null);

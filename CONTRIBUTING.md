@@ -15,8 +15,8 @@ The toolchain is pinned with [devbox](https://www.jetify.com/devbox) and [direnv
 ```bash
 git clone https://github.com/roman-16/murmur.git
 cd murmur
-direnv allow      # or: devbox shell
-cp .env.example .env      # a key for one service or a LOCAL_MODEL, and optionally MURMUR_PROVIDER, OPENROUTER_MODEL, DICTATION_SHORTCUT and RECORDING_SHORTCUT
+direnv allow         # or: devbox shell
+cp .env.example .env # a key for one service or a LOCAL_MODEL, and optionally MURMUR_PROVIDER, OPENROUTER_MODEL, DICTATION_SHORTCUT and RECORDING_SHORTCUT
 ```
 
 Without devbox you need Bun, GJS, GLib's tools, `just`, `librsvg`, Python, `uv` and `zip` on your own, and GStreamer with its base and good plugins and PipeWire's GStreamer plugin, which the shell itself loads.
@@ -26,23 +26,23 @@ Without devbox you need Bun, GJS, GLib's tools, `just`, `librsvg`, Python, `uv` 
 `just --list` is the full set. The ones you will reach for:
 
 ```bash
-just build        # compile src/ into dist/
-just check        # type-check only
-just lint         # oxlint, type-check, the process boundary and the changelog; run before every commit
-just test         # check the changelog parser, how a transcript is put together, the context log, the engine's files and answers, and the engine
-just test-shell   # drive the bubble and the pills with a real pointer in a throwaway nested shell
-just dev          # run in a throwaway, isolated nested GNOME Shell
-just install      # symlink dist/ into your extensions dir
-just notes        # print the version and the notes CHANGELOG.md would publish
-just prefs        # open the preferences dialog
-just review       # run the checker extensions.gnome.org shows above a review, on the built extension
-just pack         # build the .shell-extension.zip
+just build      # compile src/ into dist/
+just check      # type-check only
+just lint       # format everything, then oxlint, type-check, the process boundary and the changelog; run before every commit
+just test       # check the changelog parser, how a transcript is put together, the context log, the engine's files and answers, and the engine
+just test-shell # drive the bubble and the pills with a real pointer in a throwaway nested shell
+just dev        # run in a throwaway, isolated nested GNOME Shell
+just install    # symlink dist/ into your extensions dir
+just notes      # print the version and the notes CHANGELOG.md would publish
+just prefs      # open the preferences dialog
+just review     # run the checker extensions.gnome.org shows above a review, on the built extension
+just pack       # build the .shell-extension.zip
 ```
 
-`just lint` has to pass with no findings. It is the quality gate, and CI runs the same recipe on every push and pull request, alongside `just test`, `just review` and `nix build`.
+`just lint` formats with [dprint](https://dprint.dev) as `dprint.json` says, and has to pass with no findings. It is the quality gate, and CI runs the same recipe on every push and pull request, where a file it had to format fails the run, alongside `just test`, `just review` and `nix build`.
 
 ```bash
-nix build         # install the latest release through the flake, as a Nix install does
+nix build # install the latest release through the flake, as a Nix install does
 ```
 
 `just dev` boots a nested GNOME Shell with its own `XDG_DATA_HOME`, picks up the API keys and the `LOCAL_MODEL` in `.env`, runs This computer's engine as it is in `engine/`, on the transcribe.cpp and helper models already on this computer, from a Nix install or a download, and touches nothing in your real session. It also unsets `GTK_IM_MODULE`, because the desktop session points clients at ibus and the nested one runs none: a GTK client that cannot reach its input method never enables the Wayland text-input protocol, so every field in the nested session would look like no field and every dictation would go to the clipboard. It is the fastest way to try a change; a real session needs a log out and back in for every reload, because Wayland cannot restart the shell in place.

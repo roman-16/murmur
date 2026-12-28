@@ -10,11 +10,17 @@ export class MurmurBus {
     constructor(recordings: Recordings) {
         this.#exported = Gio.DBusExportedObject.wrapJSObject(INTERFACE_XML, {
             TranscribeAsync: (
-                [path, service]: [string, string], invocation: Gio.DBusMethodInvocation) => {
+                [path, service]: [string, string],
+                invocation: Gio.DBusMethodInvocation,
+            ) => {
                 recordings.transcribeFile(path, service).then(
                     () => invocation.return_value(null),
-                    (error: unknown) => invocation.return_dbus_error(
-                        'org.freedesktop.DBus.Error.Failed', errorMessage(error)));
+                    (error: unknown) =>
+                        invocation.return_dbus_error(
+                            'org.freedesktop.DBus.Error.Failed',
+                            errorMessage(error),
+                        ),
+                );
             },
         });
         this.#exported.export(Gio.DBus.session, OBJECT_PATH);

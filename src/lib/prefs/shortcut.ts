@@ -6,21 +6,22 @@ import Gtk from 'gi://Gtk';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {
-    type LoneModifier,
-    loneModifier,
-    readAccelerator,
-    type ShortcutKey
-} from '../settings.js';
+import {type LoneModifier, loneModifier, readAccelerator, type ShortcutKey} from '../settings.js';
 
 const MODIFIER_KEYVALS = [
-    Gdk.KEY_Alt_L, Gdk.KEY_Alt_R,
-    Gdk.KEY_Control_L, Gdk.KEY_Control_R,
-    Gdk.KEY_Hyper_L, Gdk.KEY_Hyper_R,
+    Gdk.KEY_Alt_L,
+    Gdk.KEY_Alt_R,
+    Gdk.KEY_Control_L,
+    Gdk.KEY_Control_R,
+    Gdk.KEY_Hyper_L,
+    Gdk.KEY_Hyper_R,
     Gdk.KEY_ISO_Level3_Shift,
-    Gdk.KEY_Meta_L, Gdk.KEY_Meta_R,
-    Gdk.KEY_Shift_L, Gdk.KEY_Shift_R,
-    Gdk.KEY_Super_L, Gdk.KEY_Super_R,
+    Gdk.KEY_Meta_L,
+    Gdk.KEY_Meta_R,
+    Gdk.KEY_Shift_L,
+    Gdk.KEY_Shift_R,
+    Gdk.KEY_Super_L,
+    Gdk.KEY_Super_R,
 ];
 
 function loneModifierLabel(modifier: LoneModifier): string {
@@ -56,8 +57,11 @@ class KeyLabel extends Gtk.Box {
 }
 
 export function makeShortcutRow(
-    window: Adw.PreferencesWindow, settings: Gio.Settings, key: ShortcutKey,
-    options: {loneModifiers?: boolean; subtitle: string; title: string}): Adw.ActionRow {
+    window: Adw.PreferencesWindow,
+    settings: Gio.Settings,
+    key: ShortcutKey,
+    options: {loneModifiers?: boolean; subtitle: string; title: string},
+): Adw.ActionRow {
     const row = new Adw.ActionRow({
         title: options.title,
         subtitle: options.subtitle,
@@ -73,10 +77,8 @@ export function makeShortcutRow(
         const modifier = loneModifier(accelerator);
         label.visible = modifier === null;
         keyLabel.visible = modifier !== null;
-        if (modifier)
-            keyLabel.text = loneModifierLabel(modifier);
-        else
-            label.set_accelerator(accelerator);
+        if (modifier) keyLabel.text = loneModifierLabel(modifier);
+        else label.set_accelerator(accelerator);
     };
     sync();
 
@@ -85,7 +87,8 @@ export function makeShortcutRow(
     labels.append(keyLabel);
     const button = new Gtk.Button({valign: Gtk.Align.CENTER, has_frame: false, child: labels});
     button.connect('clicked', () =>
-        captureShortcut(window, settings, key, options.loneModifiers ?? false, sync));
+        captureShortcut(window, settings, key, options.loneModifiers ?? false, sync),
+    );
 
     row.add_suffix(button);
     row.activatable_widget = button;
@@ -93,8 +96,12 @@ export function makeShortcutRow(
 }
 
 function captureShortcut(
-    window: Adw.PreferencesWindow, settings: Gio.Settings, key: ShortcutKey,
-    loneModifiers: boolean, onDone: () => void): void {
+    window: Adw.PreferencesWindow,
+    settings: Gio.Settings,
+    key: ShortcutKey,
+    loneModifiers: boolean,
+    onDone: () => void,
+): void {
     const dialog = new Adw.Window({
         modal: true,
         transient_for: window,
@@ -109,15 +116,19 @@ function captureShortcut(
         halign: Gtk.Align.CENTER,
         spacing: 12,
     });
-    box.append(new Gtk.Label({
-        justify: Gtk.Justification.CENTER,
-        label: loneModifiers
-            ? _('Press the new shortcut, or a key like Right Ctrl alone. Backspace clears it, Esc cancels')
-            : _('Press the new shortcut. Backspace clears it, Esc cancels'),
-        margin_end: 24,
-        margin_start: 24,
-        wrap: true,
-    }));
+    box.append(
+        new Gtk.Label({
+            justify: Gtk.Justification.CENTER,
+            label: loneModifiers
+                ? _(
+                      'Press the new shortcut, or a key like Right Ctrl alone. Backspace clears it, Esc cancels',
+                  )
+                : _('Press the new shortcut. Backspace clears it, Esc cancels'),
+            margin_end: 24,
+            margin_start: 24,
+            wrap: true,
+        }),
+    );
     dialog.set_content(box);
 
     const save = (accelerator: string[]) => {
@@ -146,18 +157,15 @@ function captureShortcut(
 
         if (mask === 0 && (keyval === Gdk.KEY_BackSpace || keyval === Gdk.KEY_Delete))
             return save([]);
-        if (!Gtk.accelerator_valid(keyval, mask))
-            return Gdk.EVENT_STOP;
+        if (!Gtk.accelerator_valid(keyval, mask)) return Gdk.EVENT_STOP;
         return save([Gtk.accelerator_name(keyval, mask)]);
     });
     controller.connect('key-released', (_controller, keyval) => {
-        const modifier = loneModifiers && alone === keyval
-            ? loneModifier(Gdk.keyval_name(keyval) ?? '')
-            : null;
+        const modifier =
+            loneModifiers && alone === keyval ? loneModifier(Gdk.keyval_name(keyval) ?? '') : null;
         held.delete(keyval);
         alone = null;
-        if (modifier)
-            save([modifier]);
+        if (modifier) save([modifier]);
     });
     dialog.add_controller(controller);
     dialog.present();

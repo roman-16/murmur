@@ -38,7 +38,9 @@ export function heldModifiers(): number {
 }
 
 export function untilModifiers(
-    settled: (held: number) => boolean, cancellable: Gio.Cancellable): Promise<void> {
+    settled: (held: number) => boolean,
+    cancellable: Gio.Cancellable,
+): Promise<void> {
     return new Promise((resolve, reject) => {
         if (cancellable.is_cancelled()) {
             reject(cancellation());
@@ -50,8 +52,7 @@ export function untilModifiers(
         }
         let release = () => {};
         const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, POLL_MS, () => {
-            if (!settled(heldModifiers()))
-                return GLib.SOURCE_CONTINUE;
+            if (!settled(heldModifiers())) return GLib.SOURCE_CONTINUE;
             release();
             resolve();
             return GLib.SOURCE_REMOVE;
@@ -97,8 +98,7 @@ export class LonePress {
     }
 
     destroy(): void {
-        if (!this.#id)
-            return;
+        if (!this.#id) return;
         GLib.source_remove(this.#id);
         this.#id = 0;
     }

@@ -11,7 +11,9 @@ import {defaultRecordingFolder, recordingFolder, recordingPlace} from '../record
 import {Key} from '../settings.js';
 
 export function makeRecordingFolderRow(
-    window: Adw.PreferencesWindow, settings: Gio.Settings): Adw.ActionRow {
+    window: Adw.PreferencesWindow,
+    settings: Gio.Settings,
+): Adw.ActionRow {
     const row = new Adw.ActionRow({title: _('Recordings folder')});
 
     const reset = new Gtk.Button({
@@ -51,12 +53,15 @@ async function chooseFolder(window: Adw.PreferencesWindow, settings: Gio.Setting
     try {
         const folder = await fromAsync(
             callback => dialog.select_folder(window, null, callback),
-            result => dialog.select_folder_finish(result));
+            result => dialog.select_folder_finish(result),
+        );
         const path = folder.get_path();
-        if (path)
-            settings.set_string(Key.recordingFolder, path);
+        if (path) settings.set_string(Key.recordingFolder, path);
     } catch (error) {
-        if (error instanceof GLib.Error && error.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED))
+        if (
+            error instanceof GLib.Error &&
+            error.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED)
+        )
             return;
         console.error(`murmur: recordings folder: ${errorMessage(error)}`);
     }

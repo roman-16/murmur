@@ -1,6 +1,5 @@
 const SENTENCE = process.env.PROBE_SENTENCE;
-if (!SENTENCE)
-    throw new Error('PROBE_SENTENCE is unset');
+if (!SENTENCE) throw new Error('PROBE_SENTENCE is unset');
 
 const server = Bun.serve({
     async fetch(request) {

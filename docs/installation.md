@@ -69,7 +69,7 @@ Needs [devbox](https://www.jetify.com/devbox) (or Bun, GJS, glib and just instal
 ```bash
 git clone https://github.com/roman-16/murmur.git
 cd murmur
-devbox shell        # or: direnv allow
+devbox shell # or: direnv allow
 just install
 ```
 

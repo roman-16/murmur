@@ -84,11 +84,9 @@ export class MediaQuieter {
 
         media.destroy();
         const mixer = getMixerControl();
-        if (mixer.get_state() !== Gvc.MixerControlState.READY || playing.length === 0)
-            return;
+        if (mixer.get_state() !== Gvc.MixerControlState.READY || playing.length === 0) return;
         this.#watch(mixer);
-        for (const stream of mixer.get_sink_inputs())
-            this.#repay(stream);
+        for (const stream of mixer.get_sink_inputs()) this.#repay(stream);
         this.#goal = 1;
         this.#level = 0;
         this.#quieted = playing.map(player => ({
@@ -97,38 +95,33 @@ export class MediaQuieter {
             original: this.#takeOwed(player.app)?.original ?? null,
             remembered: false,
         }));
-        for (const stream of mixer.get_sink_inputs())
-            this.#lower(stream, null);
+        for (const stream of mixer.get_sink_inputs()) this.#lower(stream, null);
         this.#fade();
     }
 
     #followPaused(): void {
-        const statuses =
-            new Map(this.#media?.players.map(player => [player.name, player.status] as const));
+        const statuses = new Map(
+            this.#media?.players.map(player => [player.name, player.status] as const),
+        );
         for (const [name, paused] of this.#paused) {
             const status = statuses.get(name);
-            if (status === 'Paused')
-                paused.seenPaused = true;
-            else if (status !== 'Playing' || paused.seenPaused)
-                this.#paused.delete(name);
+            if (status === 'Paused') paused.seenPaused = true;
+            else if (status !== 'Playing' || paused.seenPaused) this.#paused.delete(name);
         }
     }
 
     #resume(): void {
         this.#followPaused();
-        for (const name of this.#paused.keys())
-            this.#media?.play(name);
+        for (const name of this.#paused.keys()) this.#media?.play(name);
         this.#paused.clear();
     }
 
     #lower(stream: Gvc.MixerStream, joinedUs: number | null): boolean {
         const app = playbackApp(stream);
         const quieted = app ? this.#quieted.find(each => sameApp(each.app, app)) : undefined;
-        if (!quieted)
-            return false;
-        const original = joinedUs !== null && quieted.original !== null
-            ? quieted.original
-            : stream.volume;
+        if (!quieted) return false;
+        const original =
+            joinedUs !== null && quieted.original !== null ? quieted.original : stream.volume;
         quieted.original ??= original;
         this.#lowered.set(stream.get_id(), {joinedUs, original, ours: [stream.volume], quieted});
         return true;
@@ -136,18 +129,19 @@ export class MediaQuieter {
 
     #setLevel(level: number): void {
         this.#level = level;
-        for (const id of this.#lowered.keys())
-            this.#apply(id);
+        for (const id of this.#lowered.keys()) this.#apply(id);
     }
 
     #apply(id: number): void {
         const lowered = this.#lowered.get(id);
-        if (!lowered)
-            return;
+        if (!lowered) return;
         const {quieted} = lowered;
         const stream = this.#mixer?.lookup_stream_id(id) as Gvc.MixerStream | null | undefined;
         if (!stream) {
-            quieted.closed = {last: lowered.ours.at(-1) ?? lowered.original, original: lowered.original};
+            quieted.closed = {
+                last: lowered.ours.at(-1) ?? lowered.original,
+                original: lowered.original,
+            };
             this.#lowered.delete(id);
             return;
         }
@@ -161,8 +155,7 @@ export class MediaQuieter {
         lowered.ours = [lowered.ours.at(-1) ?? volume, volume];
         stream.volume = volume;
         stream.push_volume();
-        if (this.#level === 0)
-            quieted.remembered = true;
+        if (this.#level === 0) quieted.remembered = true;
     }
 
     // PipeWire remembers the last volume set on an application's stream and gives
@@ -172,8 +165,7 @@ export class MediaQuieter {
         const app = playbackApp(stream);
         const index = app ? this.#owed.findIndex(each => sameApp(each.app, app)) : -1;
         const owed = this.#owed[index];
-        if (!owed)
-            return;
+        if (!owed) return;
         if (this.#near(stream.volume, [owed.last])) {
             stream.volume = owed.original;
             stream.push_volume();
@@ -195,24 +187,26 @@ export class MediaQuieter {
 
     #fade(): void {
         this.#clearFade();
-        this.#fadeId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.round(FADE_MS / FADE_STEPS), () => {
-            const step = Math.sign(this.#goal - this.#level) / FADE_STEPS;
-            const level = step > 0
-                ? Math.min(this.#goal, this.#level + step)
-                : Math.max(this.#goal, this.#level + step);
-            this.#setLevel(level);
-            if (level !== this.#goal)
-                return GLib.SOURCE_CONTINUE;
-            this.#fadeId = 0;
-            if (level === 0)
-                this.#end();
-            return GLib.SOURCE_REMOVE;
-        });
+        this.#fadeId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            Math.round(FADE_MS / FADE_STEPS),
+            () => {
+                const step = Math.sign(this.#goal - this.#level) / FADE_STEPS;
+                const level =
+                    step > 0
+                        ? Math.min(this.#goal, this.#level + step)
+                        : Math.max(this.#goal, this.#level + step);
+                this.#setLevel(level);
+                if (level !== this.#goal) return GLib.SOURCE_CONTINUE;
+                this.#fadeId = 0;
+                if (level === 0) this.#end();
+                return GLib.SOURCE_REMOVE;
+            },
+        );
     }
 
     #clearFade(): void {
-        if (!this.#fadeId)
-            return;
+        if (!this.#fadeId) return;
         GLib.source_remove(this.#fadeId);
         this.#fadeId = 0;
     }
@@ -227,8 +221,7 @@ export class MediaQuieter {
 
     #end(): void {
         for (const {app, closed, remembered} of this.#quieted) {
-            if (closed && !remembered)
-                this.#owed.push({app, ...closed});
+            if (closed && !remembered) this.#owed.push({app, ...closed});
         }
         this.#quieted = [];
         this.#lowered.clear();
@@ -239,14 +232,12 @@ export class MediaQuieter {
     }
 
     #watch(mixer: Gvc.MixerControl): void {
-        if (this.#mixer)
-            return;
+        if (this.#mixer) return;
         this.#mixer = mixer;
         this.#mixerIds = [
             mixer.connect('stream-added', (_mixer, id) => {
                 const stream = mixer.lookup_stream_id(id) as Gvc.MixerStream | null;
-                if (!stream)
-                    return;
+                if (!stream) return;
                 const now = GLib.get_monotonic_time();
                 this.#arrivals.set(id, now);
                 if (this.#lower(stream, now)) {
@@ -259,8 +250,7 @@ export class MediaQuieter {
             mixer.connect('stream-changed', (_mixer, id) => {
                 const stream = mixer.lookup_stream_id(id) as Gvc.MixerStream | null;
                 const lowered = this.#lowered.get(id);
-                if (!stream)
-                    return;
+                if (!stream) return;
                 if (lowered) {
                     if (settling(lowered.joinedUs) && !this.#near(stream.volume, lowered.ours))
                         this.#apply(id);
@@ -276,21 +266,18 @@ export class MediaQuieter {
     }
 
     #unwatchIfIdle(): void {
-        if (this.#owed.length === 0 && this.#quieted.length === 0)
-            this.#unwatch();
+        if (this.#owed.length === 0 && this.#quieted.length === 0) this.#unwatch();
     }
 
     #unwatch(): void {
-        for (const id of this.#mixerIds.splice(0))
-            this.#mixer?.disconnect(id);
+        for (const id of this.#mixerIds.splice(0)) this.#mixer?.disconnect(id);
         this.#mixer = null;
         this.#arrivals.clear();
     }
 }
 
 function playbackApp(stream: Gvc.MixerStream): string | null {
-    if (!(stream instanceof Gvc.MixerSinkInput) || stream.is_event_stream)
-        return null;
+    if (!(stream instanceof Gvc.MixerSinkInput) || stream.is_event_stream) return null;
     return appOf(stream);
 }
 

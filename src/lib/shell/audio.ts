@@ -5,8 +5,8 @@ import type Gst from 'gi://Gst';
 import {deferred, fromAsync, whenCancelled} from '../async.js';
 import {cancellation, errorMessage} from '../errors.js';
 import {deleteFile} from '../files.js';
-import {type PieceFormat, SAMPLE_RATE} from '../transcription/provider.js';
 import type {Piece, Stretch} from '../transcript.js';
+import {type PieceFormat, SAMPLE_RATE} from '../transcription/provider.js';
 
 export type Source = 'desktop' | 'microphone';
 
@@ -47,8 +47,7 @@ const QUIET_INTERVAL_NS = 500 * 1000 * 1000;
 const QUIET_SEARCH_SECONDS = 60;
 const CHANNELS_TAG = 'MURMUR_CHANNELS';
 const RECORDED: Source[] = ['microphone', 'desktop'];
-const SPEECH_CAPS =
-    `audio/x-raw,format=S16LE,rate=${SAMPLE_RATE},channels=1,layout=interleaved`;
+const SPEECH_CAPS = `audio/x-raw,format=S16LE,rate=${SAMPLE_RATE},channels=1,layout=interleaved`;
 
 // PipeWire gives a stream two buffers unless it asks for more, a few
 // milliseconds at a short quantum, and drops what it captures while a source
@@ -109,7 +108,10 @@ export async function layoutOf(audio: Gio.File, cancellable: Gio.Cancellable): P
     const comments: string[] = [];
     const whole = await Playback.open(
         `filesrc name=recording ! decodebin ! identity name=decoded ! ${MONO} ! fakesink`,
-        {recording: audio}, cancellable, {onComment: comment => comments.push(comment)});
+        {recording: audio},
+        cancellable,
+        {onComment: comment => comments.push(comment)},
+    );
     const seconds = whole.seconds;
     const count = whole.channels('decoded');
     whole.destroy();
@@ -117,8 +119,11 @@ export async function layoutOf(audio: Gio.File, cancellable: Gio.Cancellable): P
 }
 
 export async function piecesOf(
-    audio: Gio.File, seconds: number | null, sizes: {longest: number; overlap: number},
-    cancellable: Gio.Cancellable): Promise<Piece[]> {
+    audio: Gio.File,
+    seconds: number | null,
+    sizes: {longest: number; overlap: number},
+    cancellable: Gio.Cancellable,
+): Promise<Piece[]> {
     if (seconds === null)
         return [{heard: {end: Infinity, start: 0}, own: {end: Infinity, start: 0}}];
 
@@ -127,49 +132,69 @@ export async function piecesOf(
     let start = 0;
     while (seconds - start > longest) {
         const mark = start + longest;
-        start = await quietestMoment(audio, {
-            end: mark,
-            start: Math.max(start + longest / 2, mark - QUIET_SEARCH_SECONDS),
-        }, cancellable);
+        start = await quietestMoment(
+            audio,
+            {
+                end: mark,
+                start: Math.max(start + longest / 2, mark - QUIET_SEARCH_SECONDS),
+            },
+            cancellable,
+        );
         cuts.push(start);
     }
     cuts.push(seconds);
     return cuts.slice(1).map((end, index) => {
         const own = {end, start: cuts[index] ?? 0};
         return {
-            heard: {end: Math.min(seconds, own.end + overlap), start: Math.max(0, own.start - overlap)},
+            heard: {
+                end: Math.min(seconds, own.end + overlap),
+                start: Math.max(0, own.start - overlap),
+            },
             own,
         };
     });
 }
 
 export async function cutPiece(
-    audio: Gio.File, stretch: Stretch, channel: Channel | null, format: PieceFormat,
-    cancellable: Gio.Cancellable): Promise<Gio.File | null> {
+    audio: Gio.File,
+    stretch: Stretch,
+    channel: Channel | null,
+    format: PieceFormat,
+    cancellable: Gio.Cancellable,
+): Promise<Gio.File | null> {
     const [file, stream] = await fromAsync(
-        callback => Gio.file_new_tmp_async(`murmur-XXXXXX.${format}`, GLib.PRIORITY_DEFAULT,
-            cancellable, callback),
-        result => Gio.file_new_tmp_finish(result));
+        callback =>
+            Gio.file_new_tmp_async(
+                `murmur-XXXXXX.${format}`,
+                GLib.PRIORITY_DEFAULT,
+                cancellable,
+                callback,
+            ),
+        result => Gio.file_new_tmp_finish(result),
+    );
     try {
         await fromAsync(
             callback => stream.close_async(GLib.PRIORITY_DEFAULT, cancellable, callback),
-            result => stream.close_finish(result));
+            result => stream.close_finish(result),
+        );
         let loudest = -Infinity;
         const playback = await Playback.open(
             `filesrc name=recording ! decodebin ! ${channel ? only(channel) : MONO} ! ` +
-            `level interval=${QUIET_INTERVAL_NS} ! ${ENCODERS[format]} ! filesink name=piece`,
-            {piece: file, recording: audio}, cancellable, {
+                `level interval=${QUIET_INTERVAL_NS} ! ${ENCODERS[format]} ! filesink name=piece`,
+            {piece: file, recording: audio},
+            cancellable,
+            {
                 onLevel: ({decibels}) => {
                     loudest = Math.max(loudest, decibels);
                 },
-            });
+            },
+        );
         try {
             await playback.play(stretch);
         } finally {
             playback.destroy();
         }
-        if (loudest > -METER_RANGE_DB)
-            return file;
+        if (loudest > -METER_RANGE_DB) return file;
         await deleteFile(file);
         return null;
     } catch (error) {
@@ -182,13 +207,22 @@ export async function cutPiece(
 // streams is read only up to the first, so the parts are decoded into one
 // encoder. Their tags, the channel layout among them, pass through it.
 export async function joinParts(
-    parts: Gio.File[], whole: Gio.File, cancellable: Gio.Cancellable): Promise<void> {
+    parts: Gio.File[],
+    whole: Gio.File,
+    cancellable: Gio.Cancellable,
+): Promise<void> {
     const sources = Object.fromEntries(parts.map((part, index) => [`part${index}`, part]));
-    const playback = await Playback.open([
-        'concat name=joined ! identity single-segment=true ! audioconvert ! ' +
-        `opusenc bitrate=${OPUS_BITRATE} ! oggmux ! filesink name=whole`,
-        ...Object.keys(sources).map(name => `filesrc name=${name} ! decodebin ! audioconvert ! joined.`),
-    ].join(' '), {...sources, whole}, cancellable);
+    const playback = await Playback.open(
+        [
+            'concat name=joined ! identity single-segment=true ! audioconvert ! ' +
+                `opusenc bitrate=${OPUS_BITRATE} ! oggmux ! filesink name=whole`,
+            ...Object.keys(sources).map(
+                name => `filesrc name=${name} ! decodebin ! audioconvert ! joined.`,
+            ),
+        ].join(' '),
+        {...sources, whole},
+        cancellable,
+    );
     try {
         await playback.run();
     } finally {
@@ -197,18 +231,28 @@ export async function joinParts(
 }
 
 async function quietestMoment(
-    audio: Gio.File, within: Stretch, cancellable: Gio.Cancellable): Promise<number> {
+    audio: Gio.File,
+    within: Stretch,
+    cancellable: Gio.Cancellable,
+): Promise<number> {
     const quietest = {decibels: Infinity, seconds: within.end};
     const playback = await Playback.open(
         `filesrc name=recording ! decodebin ! ${MONO} ! level interval=${QUIET_INTERVAL_NS} ! fakesink`,
-        {recording: audio}, cancellable, {
+        {recording: audio},
+        cancellable,
+        {
             onLevel: ({decibels, seconds}) => {
-                if (seconds <= within.start || seconds >= within.end || decibels >= quietest.decibels)
+                if (
+                    seconds <= within.start ||
+                    seconds >= within.end ||
+                    decibels >= quietest.decibels
+                )
                     return;
                 quietest.decibels = decibels;
                 quietest.seconds = seconds;
             },
-        });
+        },
+    );
     try {
         await playback.play(within);
     } finally {
@@ -230,8 +274,9 @@ export class Microphone {
         const handlers: Handlers = {onEnd: () => {}, onError: () => {}};
         const pipeline = await Pipeline.launch(
             `${SOURCES.microphone} ! audioconvert ! audioresample ! ${SPEECH_CAPS} ! ` +
-            'appsink name=sink sync=false',
-            handlers);
+                'appsink name=sink sync=false',
+            handlers,
+        );
         const microphone = new Microphone(pipeline);
         handlers.onEnd = () => microphone.#end();
         handlers.onError = message => {
@@ -245,8 +290,7 @@ export class Microphone {
     private constructor(pipeline: Pipeline) {
         this.#pipeline = pipeline;
         const sink = pipeline.byName('sink');
-        if (!sink)
-            throw new Error('the microphone has no sink');
+        if (!sink) throw new Error('the microphone has no sink');
         this.#sink = sink;
     }
 
@@ -278,8 +322,7 @@ export class Microphone {
 
     #end(): void {
         this.#ended = true;
-        if (!this.#onEnd)
-            return;
+        if (!this.#onEnd) return;
         this.#pull();
         this.#stopPulling();
         const onEnd = this.#onEnd;
@@ -292,17 +335,14 @@ export class Microphone {
         let size = 0;
         for (;;) {
             const sample = pullSample(this.#sink);
-            if (!sample)
-                break;
+            if (!sample) break;
             const buffer = sample.get_buffer();
-            if (!buffer)
-                continue;
+            if (!buffer) continue;
             const data = buffer.extract_dup(0, buffer.get_size());
             chunks.push(data);
             size += data.length;
         }
-        if (size === 0)
-            return;
+        if (size === 0) return;
 
         const chunk = new Uint8Array(size);
         let offset = 0;
@@ -314,8 +354,7 @@ export class Microphone {
     }
 
     #stopPulling(): void {
-        if (!this.#pullId)
-            return;
+        if (!this.#pullId) return;
         GLib.source_remove(this.#pullId);
         this.#pullId = 0;
     }
@@ -332,15 +371,17 @@ export class Recorder {
 
     static async open(file: Gio.File): Promise<Recorder> {
         const path = file.get_path();
-        if (!path)
-            throw new Error('the recording has nowhere to go');
+        if (!path) throw new Error('the recording has nowhere to go');
 
         const handlers: Handlers = {onEnd: () => {}, onError: () => {}};
-        const pipeline = await Pipeline.launch([
-            'audiointerleave name=channels ! audioconvert ! taginject name=tags ! ' +
-            `opusenc bitrate=${OPUS_BITRATE} ! oggmux ! filesink name=file buffer-mode=unbuffered`,
-            ...RECORDED.map(branch),
-        ].join(' '), handlers);
+        const pipeline = await Pipeline.launch(
+            [
+                'audiointerleave name=channels ! audioconvert ! taginject name=tags ! ' +
+                    `opusenc bitrate=${OPUS_BITRATE} ! oggmux ! filesink name=file buffer-mode=unbuffered`,
+                ...RECORDED.map(branch),
+            ].join(' '),
+            handlers,
+        );
         const recorder = new Recorder(pipeline);
         handlers.onEnd = () => recorder.#ended.resolve();
         handlers.onError = message => recorder.#fail(message);
@@ -350,8 +391,9 @@ export class Recorder {
         };
 
         pipeline.byName('file')?.set_property('location', path);
-        pipeline.byName('tags')?.set_property('tags',
-            `extended-comment="${CHANNELS_TAG}=${RECORDED.join(',')}"`);
+        pipeline
+            .byName('tags')
+            ?.set_property('tags', `extended-comment="${CHANNELS_TAG}=${RECORDED.join(',')}"`);
         pipeline.start();
         return recorder;
     }
@@ -381,8 +423,7 @@ export class Recorder {
     }
 
     #clearFinish(): void {
-        if (!this.#finishId)
-            return;
+        if (!this.#finishId) return;
         GLib.source_remove(this.#finishId);
         this.#finishId = 0;
     }
@@ -402,8 +443,11 @@ class Playback {
     readonly #release: () => void;
 
     static async open(
-        description: string, files: Record<string, Gio.File>, cancellable: Gio.Cancellable,
-        listeners: Listeners = {}): Promise<Playback> {
+        description: string,
+        files: Record<string, Gio.File>,
+        cancellable: Gio.Cancellable,
+        listeners: Listeners = {},
+    ): Promise<Playback> {
         const handlers: Handlers = {...listeners, onEnd: () => {}, onError: () => {}};
         const pipeline = await Pipeline.launch(description, handlers);
         for (const [name, file] of Object.entries(files)) {
@@ -434,8 +478,7 @@ class Playback {
         this.#ended.promise.catch(() => {});
         this.#prerolled.promise.catch(() => {});
         this.#release = whenCancelled(cancellable, () => this.#fail(cancellation()));
-        if (cancellable.is_cancelled())
-            this.#fail(cancellation());
+        if (cancellable.is_cancelled()) this.#fail(cancellation());
     }
 
     get seconds(): number | null {
@@ -478,7 +521,9 @@ class Pipeline {
         const gst = await loadGstreamer();
         for (const element of Object.keys(PACKAGES)) {
             if (description.includes(element) && !gst.ElementFactory.find(element))
-                throw new Error(`GStreamer has no ${element} element; install ${PACKAGES[element]}`);
+                throw new Error(
+                    `GStreamer has no ${element} element; install ${PACKAGES[element]}`,
+                );
         }
         return new Pipeline(gst, gst.parse_launch(description) as Gst.Pipeline, handlers);
     }
@@ -493,8 +538,9 @@ class Pipeline {
         bin.use_clock(gst.SystemClock.obtain());
         this.#bus = bin.get_bus();
         this.#bus.add_signal_watch();
-        this.#busId = this.#bus.connect('message',
-            (_bus: Gst.Bus, message: Gst.Message) => this.#onMessage(message, handlers));
+        this.#busId = this.#bus.connect('message', (_bus: Gst.Bus, message: Gst.Message) =>
+            this.#onMessage(message, handlers),
+        );
     }
 
     byName(name: string): Gst.Element | null {
@@ -523,17 +569,20 @@ class Pipeline {
     seek(stretch: Stretch): void {
         const {Format, SeekFlags, SeekType} = this.#gst;
         const bounded = Number.isFinite(stretch.end);
-        const sought = this.#bin.seek(1.0, Format.TIME, SeekFlags.FLUSH | SeekFlags.ACCURATE,
-            SeekType.SET, Math.round(stretch.start * NS_PER_SECOND),
+        const sought = this.#bin.seek(
+            1.0,
+            Format.TIME,
+            SeekFlags.FLUSH | SeekFlags.ACCURATE,
+            SeekType.SET,
+            Math.round(stretch.start * NS_PER_SECOND),
             bounded ? SeekType.SET : SeekType.NONE,
-            bounded ? Math.round(stretch.end * NS_PER_SECOND) : 0);
-        if (!sought)
-            throw new Error('the recording could not be cut');
+            bounded ? Math.round(stretch.end * NS_PER_SECOND) : 0,
+        );
+        if (!sought) throw new Error('the recording could not be cut');
     }
 
     end(): void {
-        if (this.#busId)
-            this.#bin.send_event(this.#gst.Event.new_eos());
+        if (this.#busId) this.#bin.send_event(this.#gst.Event.new_eos());
     }
 
     destroy(): void {
@@ -546,8 +595,7 @@ class Pipeline {
     }
 
     #enter(state: Gst.State): void {
-        if (this.#bin.set_state(state) !== this.#gst.StateChangeReturn.FAILURE)
-            return;
+        if (this.#bin.set_state(state) !== this.#gst.StateChangeReturn.FAILURE) return;
         const error = this.#bus.pop_filtered(this.#gst.MessageType.ERROR);
         this.destroy();
         throw new Error(error ? reasonOf(error) : 'the audio could not be opened');
@@ -561,8 +609,7 @@ class Pipeline {
                 break;
             case MessageType.ELEMENT: {
                 const structure = message.get_structure();
-                if (structure?.get_name() !== 'level')
-                    break;
+                if (structure?.get_name() !== 'level') break;
                 const decibels = (structure.get_value('rms') as ValueArray | null)?.get_nth(0);
                 const [, streamTime] = structure.get_uint64('stream-time');
                 const [, duration] = structure.get_uint64('duration');
@@ -584,10 +631,11 @@ class Pipeline {
                 const tags = message.parse_tag();
                 const count = tags.get_tag_size(this.#gst.TAG_EXTENDED_COMMENT);
                 for (let index = 0; index < count; index++) {
-                    const [found, comment] =
-                        tags.get_string_index(this.#gst.TAG_EXTENDED_COMMENT, index);
-                    if (found)
-                        handlers.onComment?.(comment);
+                    const [found, comment] = tags.get_string_index(
+                        this.#gst.TAG_EXTENDED_COMMENT,
+                        index,
+                    );
+                    if (found) handlers.onComment?.(comment);
                 }
                 break;
             }
@@ -621,13 +669,17 @@ function reasonOf(error: Gst.Message): string {
 
 function branch(name: Source, index: number): string {
     const caps = `audio/x-raw,format=F32LE,rate=48000,channels=1,channel-mask=(bitmask)${1 << index}`;
-    return `${SOURCES[name]} ! audioconvert ! audioresample ! ${caps} ! ` +
-        `level name=${name} interval=${LEVEL_INTERVAL_NS} ! channels.sink_${index}`;
+    return (
+        `${SOURCES[name]} ! audioconvert ! audioresample ! ${caps} ! ` +
+        `level name=${name} interval=${LEVEL_INTERVAL_NS} ! channels.sink_${index}`
+    );
 }
 
 function only(channel: Channel): string {
-    const row = Array.from({length: channel.of},
-        (_, index) => `(float)${index === channel.index ? '1.0' : '0.0'}`);
+    const row = Array.from(
+        {length: channel.of},
+        (_, index) => `(float)${index === channel.index ? '1.0' : '0.0'}`,
+    );
     return `audioconvert mix-matrix=<<${row.join(',')}>> ! audio/x-raw,channels=1`;
 }
 
@@ -637,8 +689,7 @@ function channelsOf(comments: string[], count: number | null): Source[] | null {
         .find(comment => comment.toUpperCase().startsWith(prefix))
         ?.slice(prefix.length)
         .split(',');
-    if (!declared || declared.length < 2 || declared.length !== count)
-        return null;
+    if (!declared || declared.length < 2 || declared.length !== count) return null;
     return declared.every(isSource) ? declared : null;
 }
 
@@ -662,13 +713,13 @@ function pullSample(sink: Gst.Element): Gst.Sample | null {
 function loadGstreamer(): Promise<Gstreamer> {
     gstreamer ??= import('gi://Gst').then(
         ({default: gst}) => {
-            if (!gst.is_initialized())
-                gst.init([]);
+            if (!gst.is_initialized()) gst.init([]);
             return gst;
         },
         (error: unknown) => {
             gstreamer = null;
             throw new Error(`GStreamer is not installed: ${errorMessage(error)}`);
-        });
+        },
+    );
     return gstreamer;
 }

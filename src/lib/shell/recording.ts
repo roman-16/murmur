@@ -7,24 +7,24 @@ import {errorMessage, isCancelled} from '../errors.js';
 import {deleteFile, exists} from '../files.js';
 import {type RecordingFile, RecordingFiles, recordingOf} from '../recording-files.js';
 import {Key, readPieceSeconds, readProvider, readProviderConfig} from '../settings.js';
-import type {Engine} from '../transcription/engine.js';
-import {
-    isProviderId,
-    type PieceFormat,
-    type ProviderId,
-    PROVIDERS,
-    type RecordingTranscriber
-} from '../transcription/provider.js';
-import {setupError, setupNeeded} from '../transcription/setup.js';
-import {recordingTranscriberFor, serviceOf} from '../transcription/transcription.js';
 import {
     linesOf,
     type Piece,
     type Surroundings,
     type Track,
     type Transcribed,
-    written
+    written,
 } from '../transcript.js';
+import type {Engine} from '../transcription/engine.js';
+import {
+    isProviderId,
+    type PieceFormat,
+    type ProviderId,
+    PROVIDERS,
+    type RecordingTranscriber,
+} from '../transcription/provider.js';
+import {setupError, setupNeeded} from '../transcription/setup.js';
+import {recordingTranscriberFor, serviceOf} from '../transcription/transcription.js';
 import {
     type Channel,
     cutPiece,
@@ -32,7 +32,7 @@ import {
     type Layout,
     layoutOf,
     piecesOf,
-    Recorder
+    Recorder,
 } from './audio.js';
 import {copyText} from './clipboard.js';
 import {duration} from './clock.js';
@@ -99,20 +99,16 @@ export class Recordings {
             this.#settings.set_value(Key.interruptedRecording, interruptionOf(active));
             void active.context.stop();
         }
-        for (const recorder of this.#recorders)
-            recorder.destroy();
+        for (const recorder of this.#recorders) recorder.destroy();
         this.#recorders.clear();
-        for (const indicator of this.#indicators)
-            indicator.destroy();
+        for (const indicator of this.#indicators) indicator.destroy();
         this.#indicators.clear();
     }
 
     set locked(locked: boolean) {
         this.#locked = locked;
-        for (const indicator of this.#indicators)
-            indicator.locked = locked;
-        if (this.#active)
-            this.#active.context.locked = locked;
+        for (const indicator of this.#indicators) indicator.locked = locked;
+        if (this.#active) this.#active.context.locked = locked;
     }
 
     async toggle(): Promise<void> {
@@ -120,8 +116,7 @@ export class Recordings {
             await this.#stop(this.#active);
             return;
         }
-        if (this.#starting)
-            return;
+        if (this.#starting) return;
         if (this.#interrupted) {
             const file = recordingOf(Gio.File.new_for_path(this.#interrupted.audio));
             this.#clearCarryOn();
@@ -133,8 +128,7 @@ export class Recordings {
         this.#starting = true;
         try {
             const setup = await setupNeeded(readProviderConfig(this.#settings), this.#engine);
-            if (this.#cancellable.is_cancelled())
-                return;
+            if (this.#cancellable.is_cancelled()) return;
             if (setup) {
                 this.#notices.show(setup);
                 return;
@@ -149,8 +143,7 @@ export class Recordings {
 
     carryOn(): void {
         const interrupted = interruptedOf(this.#settings);
-        if (!interrupted)
-            return;
+        if (!interrupted) return;
         const awayUs = GLib.get_real_time() - interrupted.cutUs;
         if (awayUs < 0 || awayUs > CARRY_ON_SECONDS * 1000000) {
             this.#settings.reset(Key.interruptedRecording);
@@ -171,8 +164,10 @@ export class Recordings {
 
     async offerUntranscribed(): Promise<void> {
         for (const file of await this.#files.untranscribed()) {
-            if (file.audio.get_path() === this.#interrupted?.audio ||
-                this.#active?.file.audio.equal(file.audio))
+            if (
+                file.audio.get_path() === this.#interrupted?.audio ||
+                this.#active?.file.audio.equal(file.audio)
+            )
                 continue;
             const when = file.startedAt?.format('%d.%m.%Y %H:%M');
             notify({
@@ -192,21 +187,17 @@ export class Recordings {
     }
 
     async transcribeFile(path: string, service: string): Promise<void> {
-        if (!isProviderId(service))
-            throw new Error(`No transcription service is named ${service}`);
-        if (!GLib.path_is_absolute(path))
-            throw new Error(`${path} is not a full path`);
+        if (!isProviderId(service)) throw new Error(`No transcription service is named ${service}`);
+        if (!GLib.path_is_absolute(path)) throw new Error(`${path} is not a full path`);
         const file = recordingOf(Gio.File.new_for_path(path));
         const name = file.audio.get_basename() ?? path;
         if (file.transcript.equal(file.audio))
             throw new Error(`${name} would be written over by its own transcript`);
         const setup = await setupNeeded(readProviderConfig(this.#settings, service), this.#engine);
-        if (setup)
-            throw setupError(setup);
+        if (setup) throw setupError(setup);
         if (this.#active?.file.audio.equal(file.audio))
             throw new Error('That recording is still going - stop it first');
-        if (!await exists(file.audio))
-            throw new Error(`${path} does not exist`);
+        if (!(await exists(file.audio))) throw new Error(`${path} does not exist`);
         try {
             await layoutOf(file.audio, this.#cancellable);
         } catch (error) {
@@ -221,10 +212,12 @@ export class Recordings {
         const file = await this.#files.create();
         let recording = false;
         try {
-            recording = await this.#record(file, file.audio, {interruptedSeconds: null, recordedUs: 0});
+            recording = await this.#record(file, file.audio, {
+                interruptedSeconds: null,
+                recordedUs: 0,
+            });
         } finally {
-            if (!recording)
-                await this.#files.discard(file).catch(() => {});
+            if (!recording) await this.#files.discard(file).catch(() => {});
         }
     }
 
@@ -234,13 +227,13 @@ export class Recordings {
         try {
             const part = await this.#files.nextPart(file);
             const interruptedSeconds = (GLib.get_real_time() - interrupted.cutUs) / 1000000;
-            const recording = await this.#record(
-                file, part, {interruptedSeconds, recordedUs: interrupted.recordedUs});
-            if (recording)
-                this.#forgetInterruption();
+            const recording = await this.#record(file, part, {
+                interruptedSeconds,
+                recordedUs: interrupted.recordedUs,
+            });
+            if (recording) this.#forgetInterruption();
         } catch (error) {
-            if (this.#cancellable.is_cancelled())
-                return;
+            if (this.#cancellable.is_cancelled()) return;
             this.#forgetInterruption();
             notify({body: errorMessage(error), title: 'The recording could not carry on'});
             void this.#transcribe(file, readProvider(this.#settings));
@@ -284,8 +277,7 @@ export class Recordings {
     }
 
     async #stop(active: Active): Promise<void> {
-        if (this.#active !== active)
-            return;
+        if (this.#active !== active) return;
         this.#active = null;
         clearTick(active);
         active.indicator.transcribing();
@@ -295,25 +287,26 @@ export class Recordings {
     }
 
     async #discard(active: Active): Promise<void> {
-        if (this.#active !== active)
-            return;
+        if (this.#active !== active) return;
         this.#active = null;
         clearTick(active);
         active.recorder.destroy();
         this.#recorders.delete(active.recorder);
         this.#drop(active.indicator);
         await active.context.stop();
-        await this.#files.discard(active.file)
+        await this.#files
+            .discard(active.file)
             .catch(error => console.error(`murmur: recording: ${errorMessage(error)}`));
     }
 
     async #transcribe(
-        file: RecordingFile, service: ProviderId,
-        shown: RecordingIndicator | null = null): Promise<void> {
+        file: RecordingFile,
+        service: ProviderId,
+        shown: RecordingIndicator | null = null,
+    ): Promise<void> {
         const key = keyOf(file);
         if (this.#transcribing.has(key)) {
-            if (shown)
-                this.#drop(shown);
+            if (shown) this.#drop(shown);
             return;
         }
         this.#transcribing.add(key);
@@ -326,39 +319,49 @@ export class Recordings {
                 this.#notices.show(setup, () => void this.#transcribe(file, service));
                 return;
             }
-            if (setup)
-                throw setupError(setup);
+            if (setup) throw setupError(setup);
             const transcriber: Transcriber = {
                 format: PROVIDERS[service].pieceFormat,
                 piecesAtOnce: PROVIDERS[service].piecesAtOnce,
                 transcribe: recordingTranscriberFor(provider, this.#engine),
             };
-            await this.#files.makeWhole(
-                file, (parts, whole) => joinParts(parts, whole, this.#cancellable));
+            await this.#files.makeWhole(file, (parts, whole) =>
+                joinParts(parts, whole, this.#cancellable),
+            );
             const layout = await layoutOf(file.audio, this.#cancellable);
-            const pieces = await piecesOf(file.audio, layout.seconds,
-                {longest: pieceSeconds, overlap: OVERLAP_SECONDS}, this.#cancellable);
+            const pieces = await piecesOf(
+                file.audio,
+                layout.seconds,
+                {longest: pieceSeconds, overlap: OVERLAP_SECONDS},
+                this.#cancellable,
+            );
             const listening = listeningTo(layout);
             const heard = await this.#transcribePieces(
-                transcriber, file.audio, pieces, listening, indicator);
+                transcriber,
+                file.audio,
+                pieces,
+                listening,
+                indicator,
+            );
             const tracks = listening.map((track, index): Track => ({
                 diarized: track.diarize,
-                pieces: pieces.map((piece, at) => ({piece, transcribed: heard[at]?.[index] ?? null})),
+                pieces: pieces.map((piece, at) => ({
+                    piece,
+                    transcribed: heard[at]?.[index] ?? null,
+                })),
                 unlabelled: track.unlabelled,
             }));
             const context = await this.#files.context(file);
-            const surroundings = context && file.startedAt
-                ? surroundingsOf(context, file.startedAt, layout.seconds, serviceOf(provider))
-                : null;
+            const surroundings =
+                context && file.startedAt
+                    ? surroundingsOf(context, file.startedAt, layout.seconds, serviceOf(provider))
+                    : null;
             const transcript = written(linesOf(tracks), secondOfDay(file.startedAt), surroundings);
-            if (transcript === null)
-                await this.#files.forget(file);
-            else
-                await this.#files.save(file, transcript);
+            if (transcript === null) await this.#files.forget(file);
+            else await this.#files.save(file, transcript);
             this.#announce(file, secondsOf(pieces), transcript !== null);
         } catch (error) {
-            if (isCancelled(error) || this.#cancellable.is_cancelled())
-                return;
+            if (isCancelled(error) || this.#cancellable.is_cancelled()) return;
             notify({
                 actions: [{label: 'Retry', run: () => void this.#transcribe(file, service)}],
                 body: `${errorMessage(error)}\nThe audio is in ${file.place}.`,
@@ -371,8 +374,12 @@ export class Recordings {
     }
 
     async #transcribePieces(
-        transcriber: Transcriber, audio: Gio.File, pieces: Piece[], listening: Listening[],
-        indicator: RecordingIndicator): Promise<(Transcribed | null)[][]> {
+        transcriber: Transcriber,
+        audio: Gio.File,
+        pieces: Piece[],
+        listening: Listening[],
+        indicator: RecordingIndicator,
+    ): Promise<(Transcribed | null)[][]> {
         const cancellable = new Gio.Cancellable();
         const release = whenCancelled(this.#cancellable, () => cancellable.cancel());
         let done = 0;
@@ -383,8 +390,11 @@ export class Recordings {
         counted();
         try {
             return await mapAtMost(pieces, transcriber.piecesAtOnce, async piece => {
-                const heard = await Promise.all(listening.map(track =>
-                    this.#transcribePiece(transcriber, audio, piece, track, cancellable)));
+                const heard = await Promise.all(
+                    listening.map(track =>
+                        this.#transcribePiece(transcriber, audio, piece, track, cancellable),
+                    ),
+                );
                 done++;
                 counted();
                 return heard;
@@ -398,14 +408,26 @@ export class Recordings {
     }
 
     async #transcribePiece(
-        transcriber: Transcriber, audio: Gio.File, piece: Piece, track: Listening,
-        cancellable: Gio.Cancellable): Promise<Transcribed | null> {
-        const cut = await cutPiece(audio, piece.heard, track.channel, transcriber.format, cancellable);
-        if (!cut)
-            return null;
+        transcriber: Transcriber,
+        audio: Gio.File,
+        piece: Piece,
+        track: Listening,
+        cancellable: Gio.Cancellable,
+    ): Promise<Transcribed | null> {
+        const cut = await cutPiece(
+            audio,
+            piece.heard,
+            track.channel,
+            transcriber.format,
+            cancellable,
+        );
+        if (!cut) return null;
         try {
             return await transcriber.transcribe(
-                cut, {diarize: track.diarize, seconds: piece.heard.end - piece.heard.start}, cancellable);
+                cut,
+                {diarize: track.diarize, seconds: piece.heard.end - piece.heard.start},
+                cancellable,
+            );
         } finally {
             await deleteFile(cut).catch(() => {});
         }
@@ -429,7 +451,8 @@ export class Recordings {
     }
 
     async #forget(file: RecordingFile): Promise<void> {
-        await this.#files.forget(file)
+        await this.#files
+            .forget(file)
             .catch(error => console.error(`murmur: recording: ${errorMessage(error)}`));
     }
 
@@ -441,14 +464,12 @@ export class Recordings {
     }
 
     #drop(indicator: RecordingIndicator): void {
-        if (!this.#indicators.delete(indicator))
-            return;
+        if (!this.#indicators.delete(indicator)) return;
         indicator.destroy();
     }
 
     #clearCarryOn(): void {
-        if (!this.#carryOnId)
-            return;
+        if (!this.#carryOnId) return;
         GLib.source_remove(this.#carryOnId);
         this.#carryOnId = 0;
     }
@@ -470,8 +491,9 @@ export class Recordings {
 }
 
 function interruptedOf(settings: Gio.Settings): Interrupted | null {
-    const [audio, recordedUs, cutUs] =
-        settings.get_value(Key.interruptedRecording).deepUnpack<[string, number, number]>();
+    const [audio, recordedUs, cutUs] = settings
+        .get_value(Key.interruptedRecording)
+        .deepUnpack<[string, number, number]>();
     return audio ? {audio, cutUs, recordedUs} : null;
 }
 
@@ -498,8 +520,7 @@ function secondsOf(pieces: Piece[]): number | null {
 
 function listeningTo(layout: Layout): Listening[] {
     const {channels} = layout;
-    if (!channels)
-        return [{channel: null, diarize: true, unlabelled: null}];
+    if (!channels) return [{channel: null, diarize: true, unlabelled: null}];
     return channels.map((source, index) => ({
         channel: {index, of: channels.length},
         diarize: source === 'desktop',
@@ -514,8 +535,11 @@ function ownName(): string {
 }
 
 function surroundingsOf(
-    context: ContextLog, startedAt: GLib.DateTime, seconds: number | null,
-    service: string): Surroundings {
+    context: ContextLog,
+    startedAt: GLib.DateTime,
+    seconds: number | null,
+    service: string,
+): Surroundings {
     const {head, moments} = context;
     const ended = seconds === null ? null : startedAt.add_seconds(Math.round(seconds));
     return {
@@ -538,8 +562,7 @@ function secondOfDay(time: GLib.DateTime | null): number | null {
 }
 
 function clearTick(active: Active): void {
-    if (!active.tickId)
-        return;
+    if (!active.tickId) return;
     GLib.source_remove(active.tickId);
     active.tickId = 0;
 }
@@ -547,9 +570,15 @@ function clearTick(active: Active): void {
 async function open(file: Gio.File): Promise<void> {
     try {
         await fromAsync(
-            callback => Gio.AppInfo.launch_default_for_uri_async(file.get_uri(),
-                global.create_app_launch_context(0, -1), null, callback),
-            result => Gio.AppInfo.launch_default_for_uri_finish(result));
+            callback =>
+                Gio.AppInfo.launch_default_for_uri_async(
+                    file.get_uri(),
+                    global.create_app_launch_context(0, -1),
+                    null,
+                    callback,
+                ),
+            result => Gio.AppInfo.launch_default_for_uri_finish(result),
+        );
     } catch (error) {
         notify({body: errorMessage(error), title: `${file.get_basename()} could not be opened`});
     }

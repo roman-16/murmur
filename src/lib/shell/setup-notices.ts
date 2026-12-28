@@ -27,8 +27,7 @@ export class SetupNotices {
         }
         this.#engine.plan().then(
             plan => {
-                if (this.#cancellable.is_cancelled())
-                    return;
+                if (this.#cancellable.is_cancelled()) return;
                 notify({
                     actions: [{label: 'Download', run: () => void this.#download(then)}],
                     body: `${GLib.format_size(plan.bytes)} from ${plan.hosts.join(' and ')}`,
@@ -36,9 +35,9 @@ export class SetupNotices {
                 });
             },
             error => {
-                if (!this.#cancellable.is_cancelled())
-                    notify({body: errorMessage(error), title});
-            });
+                if (!this.#cancellable.is_cancelled()) notify({body: errorMessage(error), title});
+            },
+        );
     }
 
     destroy(): void {
@@ -46,8 +45,7 @@ export class SetupNotices {
     }
 
     async #download(then: () => void): Promise<void> {
-        if (this.#downloading)
-            return;
+        if (this.#downloading) return;
         this.#downloading = true;
         notify({title: 'Downloading the engine…'});
         try {

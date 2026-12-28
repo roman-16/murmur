@@ -3,7 +3,7 @@ import {
     type DictationSender,
     numberOr,
     type RecordingTranscriber,
-    termsWithin
+    termsWithin,
 } from './provider.js';
 import {
     type Answer,
@@ -11,7 +11,7 @@ import {
     Refusal,
     textOf,
     transcribeDictation,
-    transcribeUpload
+    transcribeUpload,
 } from './upload.js';
 
 const TERMS = {count: 1000, length: 100};
@@ -29,41 +29,55 @@ const GIVEN_UP_IN_ORDER: Extra[] = ['diarize', 'terms', 'timed'];
 const refused = new Map<string, Set<Extra>>();
 
 export function openrouterDictation(options: Options): DictationSender {
-    return async (wave, cancellable) => textOf(await degrading(options, ['terms'],
-        extras => transcribeDictation({
-            apiKey: options.apiKey,
-            audio: wave,
-            body: {fields: fields(options, extras), format: 'wav', kind: 'json'},
-            cancellable,
-            url: URL,
-        })));
+    return async (wave, cancellable) =>
+        textOf(
+            await degrading(options, ['terms'], extras =>
+                transcribeDictation({
+                    apiKey: options.apiKey,
+                    audio: wave,
+                    body: {fields: fields(options, extras), format: 'wav', kind: 'json'},
+                    cancellable,
+                    url: URL,
+                }),
+            ),
+        );
 }
 
 export function openrouterRecording(options: Options): RecordingTranscriber {
-    return async (audio, {diarize, seconds}, cancellable) => transcribed(await degrading(options,
-        diarize ? ['diarize', 'terms', 'timed'] : ['terms', 'timed'],
-        extras => transcribeUpload({
-            apiKey: options.apiKey,
-            audio,
-            body: {fields: fields(options, extras), format: 'ogg', kind: 'json'},
-            cancellable,
-            seconds,
-            url: URL,
-        })));
+    return async (audio, {diarize, seconds}, cancellable) =>
+        transcribed(
+            await degrading(
+                options,
+                diarize ? ['diarize', 'terms', 'timed'] : ['terms', 'timed'],
+                extras =>
+                    transcribeUpload({
+                        apiKey: options.apiKey,
+                        audio,
+                        body: {fields: fields(options, extras), format: 'ogg', kind: 'json'},
+                        cancellable,
+                        seconds,
+                        url: URL,
+                    }),
+            ),
+        );
 }
 
 async function degrading(
-    options: Options, wanted: Extra[],
-    attempt: (extras: Set<Extra>) => Promise<Answer>): Promise<Answer> {
+    options: Options,
+    wanted: Extra[],
+    attempt: (extras: Set<Extra>) => Promise<Answer>,
+): Promise<Answer> {
     const known = refused.get(options.model) ?? new Set<Extra>();
-    const extras = new Set(wanted.filter(extra =>
-        !known.has(extra) && (extra !== 'terms' || termsOf(options).length > 0)));
+    const extras = new Set(
+        wanted.filter(
+            extra => !known.has(extra) && (extra !== 'terms' || termsOf(options).length > 0),
+        ),
+    );
     const given: Extra[] = [];
     for (;;) {
         try {
             const answer = await attempt(extras);
-            if (given.length > 0)
-                refused.set(options.model, new Set([...known, ...given]));
+            if (given.length > 0) refused.set(options.model, new Set([...known, ...given]));
             return answer;
         } catch (error) {
             const next = GIVEN_UP_IN_ORDER.find(extra => extras.has(extra));
@@ -97,8 +111,7 @@ function transcribed(answer: Answer): Transcribed {
     const segments = listOf(answer, 'segments');
     if (segments.length > 0)
         return {timed: true, utterances: segments.map(segment => timedOf(segment, segment.text))};
-    if (words.length > 0)
-        return {timed: true, utterances: utterancesOf(words)};
+    if (words.length > 0) return {timed: true, utterances: utterancesOf(words)};
     return untimed(textOf(answer));
 }
 
@@ -107,7 +120,8 @@ function timedOf(item: Record<string, unknown>, text: unknown): Utterance {
     const speaker = item.speaker_label ?? item.speaker;
     return {
         end: numberOr(item.end, start),
-        speaker: typeof speaker === 'string' || typeof speaker === 'number' ? String(speaker) : null,
+        speaker:
+            typeof speaker === 'string' || typeof speaker === 'number' ? String(speaker) : null,
         start,
         text: typeof text === 'string' ? text : '',
     };

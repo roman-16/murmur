@@ -52,8 +52,7 @@ export class DictationIndicator {
     }
 
     set destination(destination: Destination) {
-        if (this.menuOpen)
-            return;
+        if (this.menuOpen) return;
         this.#destination = destination;
         this.#sync();
     }
@@ -80,8 +79,7 @@ export class DictationIndicator {
     }
 
     #clearAction(): void {
-        if (!this.#actionId)
-            return;
+        if (!this.#actionId) return;
         GLib.source_remove(this.#actionId);
         this.#actionId = 0;
     }
@@ -93,7 +91,10 @@ export class DictationIndicator {
 }
 
 function menuItem(
-    menu: PopupMenu.PopupMenu, label: string, run: () => void): PopupMenu.PopupMenuItem {
+    menu: PopupMenu.PopupMenu,
+    label: string,
+    run: () => void,
+): PopupMenu.PopupMenuItem {
     const item = new PopupMenu.PopupMenuItem(label);
     menu.addMenuItem(item);
     item.connect('activate', run);

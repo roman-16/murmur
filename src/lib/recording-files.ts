@@ -10,7 +10,7 @@ import {
     moveOver,
     readText,
     sizeOf,
-    writePrivately
+    writePrivately,
 } from './files.js';
 import {Key} from './settings.js';
 
@@ -42,8 +42,7 @@ export class RecordingFiles {
         const state = GLib.build_filenamev([GLib.get_user_state_dir(), uuid]);
         this.#contexts = Gio.File.new_for_path(GLib.build_filenamev([state, 'context']));
         this.#settings = settings;
-        this.#untranscribed = Gio.File.new_for_path(
-            GLib.build_filenamev([state, 'untranscribed']));
+        this.#untranscribed = Gio.File.new_for_path(GLib.build_filenamev([state, 'untranscribed']));
     }
 
     async create(): Promise<RecordingFile> {
@@ -70,10 +69,9 @@ export class RecordingFiles {
 
     async makeWhole(recording: RecordingFile, join: Join): Promise<void> {
         const joined = sibling(recording, JOINED);
-        if (!await exists(joined)) {
+        if (!(await exists(joined))) {
             const parts = (await partsOf(recording)).map(part => part.file);
-            if (parts.length === 0)
-                return;
+            if (parts.length === 0) return;
             const heard = await withAudio([recording.audio, ...parts]);
             const [only] = heard;
             if (heard.length > 1) {
@@ -86,15 +84,12 @@ export class RecordingFiles {
                 await moveOver(only, joined);
             }
         }
-        for (const part of await partsOf(recording))
-            await deleteFile(part.file);
-        if (await exists(joined))
-            await moveOver(joined, recording.audio);
+        for (const part of await partsOf(recording)) await deleteFile(part.file);
+        if (await exists(joined)) await moveOver(joined, recording.audio);
     }
 
     async discard(recording: RecordingFile): Promise<void> {
-        for (const part of await partsOf(recording))
-            await deleteFile(part.file);
+        for (const part of await partsOf(recording)) await deleteFile(part.file);
         await deleteFile(sibling(recording, JOINED));
         await deleteFile(sibling(recording, JOINING));
         await deleteFile(recording.audio);
@@ -114,8 +109,7 @@ export class RecordingFiles {
     async forgetVanished(): Promise<void> {
         for (const log of await filesIn(this.#contexts)) {
             const audio = headOf(await readText(log))?.audio;
-            if (audio && !await exists(Gio.File.new_for_path(audio)))
-                await deleteFile(log);
+            if (audio && !(await exists(Gio.File.new_for_path(audio)))) await deleteFile(log);
         }
     }
 
@@ -128,7 +122,7 @@ export class RecordingFiles {
         const waiting: RecordingFile[] = [];
         for (const path of await this.#paths()) {
             const recording = recordingOf(Gio.File.new_for_path(path));
-            if (await exists(recording.audio) && !await exists(recording.transcript))
+            if ((await exists(recording.audio)) && !(await exists(recording.transcript)))
                 waiting.push(recording);
         }
         return waiting;
@@ -174,11 +168,9 @@ async function partsOf(recording: RecordingFile): Promise<{file: Gio.File; numbe
     const parts: {file: Gio.File; number: number}[] = [];
     for (const file of await filesIn(folder)) {
         const basename = file.get_basename() ?? '';
-        if (!basename.startsWith(prefix) || !basename.endsWith(AUDIO))
-            continue;
+        if (!basename.startsWith(prefix) || !basename.endsWith(AUDIO)) continue;
         const label = basename.slice(prefix.length, -AUDIO.length);
-        if (/^\d+$/.test(label))
-            parts.push({file, number: Number(label)});
+        if (/^\d+$/.test(label)) parts.push({file, number: Number(label)});
     }
     return parts.sort((one, other) => one.number - other.number);
 }
@@ -197,8 +189,7 @@ function folderAt(path: string): Gio.File {
 export function placeOf(file: Gio.File | null): string {
     const path = file?.get_path() ?? '';
     const home = GLib.get_home_dir();
-    if (path === home)
-        return '~';
+    if (path === home) return '~';
     return path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
 }
 
@@ -207,15 +198,14 @@ export function recordingOf(audio: Gio.File): RecordingFile {
     const extension = basename.lastIndexOf('.');
     const name = extension > 0 ? basename.slice(0, extension) : basename;
     const folder = audio.get_parent();
-    const transcript = folder?.get_child(`${name}${TRANSCRIPT}`) ??
-        Gio.File.new_for_path(`${name}${TRANSCRIPT}`);
+    const transcript =
+        folder?.get_child(`${name}${TRANSCRIPT}`) ?? Gio.File.new_for_path(`${name}${TRANSCRIPT}`);
     return {audio, name, place: placeOf(folder), startedAt: startedAt(name), transcript};
 }
 
 function startedAt(name: string): GLib.DateTime | null {
     const parts = NAME.exec(name)?.slice(1).map(Number);
-    if (!parts || parts.length !== 6)
-        return null;
+    if (!parts || parts.length !== 6) return null;
     const [year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0] = parts;
     return GLib.DateTime.new_local(year, month, day, hour, minute, second);
 }

@@ -12,8 +12,8 @@ import {type DictationAction, DictationIndicator} from './dictation-indicator.js
 import {type Destination, FocusTracker} from './focus.js';
 import {insertText, typingPace, type Pace} from './insertion.js';
 import {heldModifiers, LonePress, untilModifiers} from './keys.js';
-import {notify} from './notify.js';
 import {MediaQuieter} from './media-quieter.js';
+import {notify} from './notify.js';
 import {Session} from './session.js';
 import type {SetupNotices} from './setup-notices.js';
 
@@ -46,8 +46,7 @@ export class Dictation {
     #session: Session | null = null;
     #starting = false;
 
-    constructor(
-        settings: Gio.Settings, history: History, engine: Engine, notices: SetupNotices) {
+    constructor(settings: Gio.Settings, history: History, engine: Engine, notices: SetupNotices) {
         this.#engine = engine;
         this.#focusTracker = new FocusTracker();
         this.#history = history;
@@ -80,24 +79,18 @@ export class Dictation {
         this.#lonePress?.destroy();
         const press = new LonePress(modifier, {
             onAlone: () => {
-                if (this.#session)
-                    this.#stop();
-                else
-                    this.#start({modifiers: 0, startUs: press.startUs}).catch(report);
+                if (this.#session) this.#stop();
+                else this.#start({modifiers: 0, startUs: press.startUs}).catch(report);
             },
             onInterrupted: () => {
                 this.#lonePress = null;
-                if (this.#hold)
-                    this.cancel();
+                if (this.#hold) this.cancel();
             },
             onReleased: alone => {
                 this.#lonePress = null;
-                if (alone)
-                    this.release();
-                else if (this.#session)
-                    this.#stop();
-                else
-                    this.#start(null).catch(report);
+                if (alone) this.release();
+                else if (this.#session) this.#stop();
+                else this.#start(null).catch(report);
             },
         });
         this.#lonePress = press;
@@ -105,8 +98,7 @@ export class Dictation {
 
     release(): void {
         const hold = this.#hold;
-        if (!hold)
-            return;
+        if (!hold) return;
         this.#endHold();
         if (this.#session && GLib.get_monotonic_time() - hold.startUs >= HOLD_MS * 1000)
             this.#stop();
@@ -118,13 +110,10 @@ export class Dictation {
     }
 
     async #start(held: HeldSince | null): Promise<void> {
-        if (this.#starting)
-            return;
+        if (this.#starting) return;
 
-        if (held)
-            this.#startHold(held);
-        else
-            this.#endHold();
+        if (held) this.#startHold(held);
+        else this.#endHold();
         const cancellable = new Gio.Cancellable();
         this.#cancellable = cancellable;
         const config = readDictationConfig(this.#settings);
@@ -135,8 +124,7 @@ export class Dictation {
             if (abandoned || setup) {
                 this.#endHold();
                 this.#cancellable = null;
-                if (!abandoned && setup)
-                    this.#notices.show(setup);
+                if (!abandoned && setup) this.#notices.show(setup);
                 return;
             }
         } finally {
@@ -145,8 +133,7 @@ export class Dictation {
 
         const focusTracker = this.#focusTracker;
         this.#fixedDestination = null;
-        if (config.media !== 'keep-playing')
-            this.#media.quiet(config.media);
+        if (config.media !== 'keep-playing') this.#media.quiet(config.media);
 
         this.#bubble?.destroy();
         const bubble = new Bubble(config.bubblePosition);
@@ -162,23 +149,32 @@ export class Dictation {
         };
 
         let heard = '';
-        const session = new Session(config, this.#engine, {
-            onLevel: level => {
-                bubble.level = level;
+        const session = new Session(
+            config,
+            this.#engine,
+            {
+                onLevel: level => {
+                    bubble.level = level;
+                },
+                onPartial: text => {
+                    heard = text;
+                    bubble.words = text;
+                },
+                onSilence: () => this.#stop(),
             },
-            onPartial: text => {
-                heard = text;
-                bubble.words = text;
-            },
-            onSilence: () => this.#stop(),
-        }, cancellable);
+            cancellable,
+        );
         this.#session = session;
         this.#startDeadline(config.maxSeconds);
 
         try {
             const transcript = await session.run();
-            await this.#deliver(transcript, this.#destination(indicator),
-                typingPace(config.typingSpeed), cancellable);
+            await this.#deliver(
+                transcript,
+                this.#destination(indicator),
+                typingPace(config.typingSpeed),
+                cancellable,
+            );
         } catch (error) {
             this.#closeUi();
             if (!cancellable.is_cancelled()) {
@@ -199,14 +195,16 @@ export class Dictation {
     }
 
     #destination(indicator: DictationIndicator): Destination {
-        if (this.#fixedDestination)
-            return this.#fixedDestination;
+        if (this.#fixedDestination) return this.#fixedDestination;
         return indicator.menuOpen ? indicator.destination : this.#focusTracker.current();
     }
 
     async #deliver(
-        transcript: string, destination: Destination, pace: Pace,
-        cancellable: Gio.Cancellable): Promise<void> {
+        transcript: string,
+        destination: Destination,
+        pace: Pace,
+        cancellable: Gio.Cancellable,
+    ): Promise<void> {
         this.#endListening();
 
         if (!transcript.trim()) {
@@ -227,18 +225,16 @@ export class Dictation {
     }
 
     #remember(transcript: string, destination: Destination): void {
-        if (!this.#settings.get_boolean(Key.rememberDictations))
-            return;
-        if (destination.kind === 'field' && destination.password)
-            return;
-        this.#history.append(transcript, this.#settings.get_int(Key.keptDictations))
+        if (!this.#settings.get_boolean(Key.rememberDictations)) return;
+        if (destination.kind === 'field' && destination.password) return;
+        this.#history
+            .append(transcript, this.#settings.get_int(Key.keptDictations))
             .catch(error => console.error(`murmur: history: ${errorMessage(error)}`));
     }
 
     #keepHeard(heard: string): boolean {
         const destination = this.#focusTracker.current();
-        if (!heard || (destination.kind === 'field' && destination.password))
-            return false;
+        if (!heard || (destination.kind === 'field' && destination.password)) return false;
         copyText(heard);
         this.#remember(heard, destination);
         return true;
@@ -251,7 +247,7 @@ export class Dictation {
         }
         // The field has its text input back only a while after the menu closes.
         this.#fixedDestination =
-            action === 'copy' ? {kind: 'clipboard'} : this.#indicator?.destination ?? null;
+            action === 'copy' ? {kind: 'clipboard'} : (this.#indicator?.destination ?? null);
         this.#stop();
     }
 
@@ -262,12 +258,13 @@ export class Dictation {
         this.#endHold();
         const hold = {cancellable: new Gio.Cancellable(), startUs};
         this.#hold = hold;
-        if (!modifiers)
-            return;
-        untilModifiers(held => (held & modifiers) !== modifiers, hold.cancellable).then(() => {
-            if (this.#hold === hold)
-                this.release();
-        }, () => {});
+        if (!modifiers) return;
+        untilModifiers(held => (held & modifiers) !== modifiers, hold.cancellable).then(
+            () => {
+                if (this.#hold === hold) this.release();
+            },
+            () => {},
+        );
     }
 
     #endHold(): void {
@@ -279,8 +276,7 @@ export class Dictation {
         this.#endHold();
         this.#clearDeadline();
         this.#media.restore();
-        if (this.#indicator?.menuOpen)
-            this.#fixedDestination ??= this.#indicator.destination;
+        if (this.#indicator?.menuOpen) this.#fixedDestination ??= this.#indicator.destination;
         this.#bubble?.transcribing();
         this.#indicator?.transcribing();
         this.#session?.stop();
@@ -311,8 +307,7 @@ export class Dictation {
     }
 
     #clearDeadline(): void {
-        if (!this.#deadlineId)
-            return;
+        if (!this.#deadlineId) return;
         GLib.source_remove(this.#deadlineId);
         this.#deadlineId = 0;
     }

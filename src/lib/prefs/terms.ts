@@ -2,7 +2,10 @@ import Adw from 'gi://Adw';
 import type Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
-import {gettext as _, ngettext} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import {
+    gettext as _,
+    ngettext,
+} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {Key, readTerms, termsOf} from '../settings.js';
 
@@ -21,17 +24,19 @@ export function makeTermsRow(window: Adw.PreferencesWindow, settings: Gio.Settin
 }
 
 function previewOf(terms: string[]): string {
-    if (terms.length === 0)
-        return _('Words a transcript should spell your way');
+    if (terms.length === 0) return _('Words a transcript should spell your way');
     const shown = terms.slice(0, PREVIEW).join(', ');
-    if (terms.length <= PREVIEW)
-        return shown;
-    return _('%s and %d more').replace('%s', shown).replace('%d', String(terms.length - PREVIEW));
+    if (terms.length <= PREVIEW) return shown;
+    return _('%s and %d more')
+        .replace('%s', shown)
+        .replace('%d', String(terms.length - PREVIEW));
 }
 
 function termsPage(window: Adw.PreferencesWindow, settings: Gio.Settings): Adw.NavigationPage {
     const page = new Adw.PreferencesPage({
-        description: _('Spelled the way a transcript should spell them. Every dictation, recording and file takes them along'),
+        description: _(
+            'Spelled the way a transcript should spell them. Every dictation, recording and file takes them along',
+        ),
     });
 
     const adding = new Adw.PreferencesGroup();
@@ -44,15 +49,17 @@ function termsPage(window: Adw.PreferencesWindow, settings: Gio.Settings): Adw.N
 
     let rows: Adw.ActionRow[] = [];
     const rebuild = () => {
-        for (const row of rows)
-            list.remove(row);
+        for (const row of rows) list.remove(row);
         const terms = readTerms(settings);
         rows = terms.map(term => termRow(window, settings, term));
-        for (const row of rows)
-            list.add(row);
-        list.title = terms.length === 0
-            ? ''
-            : ngettext('%d name or term', '%d names and terms', terms.length).replace('%d', String(terms.length));
+        for (const row of rows) list.add(row);
+        list.title =
+            terms.length === 0
+                ? ''
+                : ngettext('%d name or term', '%d names and terms', terms.length).replace(
+                      '%d',
+                      String(terms.length),
+                  );
     };
     rebuild();
     const changed = settings.connect(`changed::${Key.namesAndTerms}`, rebuild);
@@ -86,7 +93,11 @@ function termsPage(window: Adw.PreferencesWindow, settings: Gio.Settings): Adw.N
     return new Adw.NavigationPage({child: view, title: _('Names and terms')});
 }
 
-function termRow(window: Adw.PreferencesWindow, settings: Gio.Settings, term: string): Adw.ActionRow {
+function termRow(
+    window: Adw.PreferencesWindow,
+    settings: Gio.Settings,
+    term: string,
+): Adw.ActionRow {
     const row = new Adw.ActionRow({title: term, use_markup: false});
     const remove = new Gtk.Button({
         has_frame: false,
@@ -97,7 +108,10 @@ function termRow(window: Adw.PreferencesWindow, settings: Gio.Settings, term: st
     remove.connect('clicked', () => {
         const terms = readTerms(settings);
         const index = terms.indexOf(term);
-        settings.set_strv(Key.namesAndTerms, terms.filter(other => other !== term));
+        settings.set_strv(
+            Key.namesAndTerms,
+            terms.filter(other => other !== term),
+        );
 
         const removed = new Adw.Toast({
             button_label: _('Undo'),
@@ -107,7 +121,10 @@ function termRow(window: Adw.PreferencesWindow, settings: Gio.Settings, term: st
         removed.connect('button-clicked', () => {
             const now = readTerms(settings);
             if (!now.includes(term))
-                settings.set_strv(Key.namesAndTerms, now.toSpliced(Math.min(index, now.length), 0, term));
+                settings.set_strv(
+                    Key.namesAndTerms,
+                    now.toSpliced(Math.min(index, now.length), 0, term),
+                );
         });
         window.add_toast(removed);
     });

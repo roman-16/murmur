@@ -30,8 +30,7 @@ export class History {
         const kept: Dictation[] = [];
         for (const line of (await readText(this.#file)).split('\n')) {
             const entry = dictation(line);
-            if (entry)
-                kept.push(entry);
+            if (entry) kept.push(entry);
         }
         return kept.reverse();
     }
@@ -87,8 +86,7 @@ function matches(entry: Dictation | null, other: Dictation): boolean {
 // A line that is not a dictation is dropped rather than taken as the end of the
 // file, so one damaged write costs one entry instead of the whole history.
 function dictation(line: string): Dictation | null {
-    if (!line.trim())
-        return null;
+    if (!line.trim()) return null;
 
     let parsed: unknown;
     try {
@@ -98,7 +96,6 @@ function dictation(line: string): Dictation | null {
     }
 
     const entry = parsed as Partial<Dictation>;
-    if (typeof entry?.text !== 'string' || typeof entry.at !== 'string')
-        return null;
+    if (typeof entry?.text !== 'string' || typeof entry.at !== 'string') return null;
     return {at: entry.at, text: entry.text};
 }

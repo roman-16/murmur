@@ -80,8 +80,10 @@ export type Transcription = {
 export type DictationSender = (wave: Uint8Array, cancellable: Gio.Cancellable) => Promise<string>;
 
 export type RecordingTranscriber = (
-    audio: Gio.File, options: {diarize: boolean; seconds: number},
-    cancellable: Gio.Cancellable) => Promise<Transcribed>;
+    audio: Gio.File,
+    options: {diarize: boolean; seconds: number},
+    cancellable: Gio.Cancellable,
+) => Promise<Transcribed>;
 
 export function unhandled(event: never): TranscriptionEvent[] {
     console.debug(`murmur: ignoring unknown realtime event ${JSON.stringify(event)}`);
@@ -97,10 +99,8 @@ export function endpoint(url: string): string {
 }
 
 export function errorText(error: {message?: string} | string | undefined): string {
-    if (typeof error === 'string')
-        return error;
-    if (typeof error?.message === 'string')
-        return error.message;
+    if (typeof error === 'string') return error;
+    if (typeof error?.message === 'string') return error.message;
     return JSON.stringify(error);
 }
 

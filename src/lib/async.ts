@@ -30,8 +30,7 @@ export function whenCancelled(cancellable: Gio.Cancellable, cancel: () => void):
         cancel();
     });
     return () => {
-        if (!id)
-            return;
+        if (!id) return;
         cancellable.disconnect(id);
         id = 0;
     };
@@ -57,7 +56,10 @@ export function wait(seconds: number, cancellable: Gio.Cancellable): Promise<voi
 }
 
 export async function mapAtMost<T, R>(
-    items: T[], limit: number, map: (item: T) => Promise<R>): Promise<R[]> {
+    items: T[],
+    limit: number,
+    map: (item: T) => Promise<R>,
+): Promise<R[]> {
     const results: R[] = [];
     let failed = false;
     let next = 0;

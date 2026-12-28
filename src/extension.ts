@@ -49,11 +49,13 @@ export default class MurmurExtension extends Extension {
         this.#bus = new MurmurBus(this.#recordings);
 
         this.#settingsChangedIds = SHORTCUTS.map(key =>
-            settings.connect(`changed::${key}`, () => this.#syncShortcuts()));
+            settings.connect(`changed::${key}`, () => this.#syncShortcuts()),
+        );
         this.#sessionModeId = Main.sessionMode.connect('updated', () => this.#syncLock());
         this.#syncLock();
 
-        const report = (error: unknown) => console.error(`murmur: recording: ${errorMessage(error)}`);
+        const report = (error: unknown) =>
+            console.error(`murmur: recording: ${errorMessage(error)}`);
         this.#recordings.carryOn();
         this.#recordings.offerUntranscribed().catch(report);
         this.#recordings.forgetVanished().catch(report);
@@ -69,8 +71,7 @@ export default class MurmurExtension extends Extension {
             Main.sessionMode.disconnect(this.#sessionModeId);
             this.#sessionModeId = 0;
         }
-        for (const id of this.#settingsChangedIds)
-            this.#settings?.disconnect(id);
+        for (const id of this.#settingsChangedIds) this.#settings?.disconnect(id);
         this.#settingsChangedIds = [];
         this.#unbindShortcuts();
 
@@ -102,26 +103,33 @@ export default class MurmurExtension extends Extension {
         if (locked) {
             this.#dictation?.destroy();
             this.#dictation = null;
-        } else if (!this.#dictation && this.#settings && this.#history && this.#engine &&
-            this.#notices) {
-            this.#dictation =
-                new Dictation(this.#settings, this.#history, this.#engine, this.#notices);
+        } else if (
+            !this.#dictation &&
+            this.#settings &&
+            this.#history &&
+            this.#engine &&
+            this.#notices
+        ) {
+            this.#dictation = new Dictation(
+                this.#settings,
+                this.#history,
+                this.#engine,
+                this.#notices,
+            );
         }
-        if (this.#recordings)
-            this.#recordings.locked = locked;
+        if (this.#recordings) this.#recordings.locked = locked;
         this.#syncShortcuts();
     }
 
     #syncShortcuts(): void {
         this.#unbindShortcuts();
         const settings = this.#settings;
-        if (!settings || screenLocked())
-            return;
+        if (!settings || screenLocked()) return;
 
         const shortcuts: Record<ShortcutKey, Shortcut> = {
             [Key.toggleDictation]: {
-                flags: Meta.KeyBindingFlags.IGNORE_AUTOREPEAT |
-                    Meta.KeyBindingFlags.TRIGGER_RELEASE,
+                flags:
+                    Meta.KeyBindingFlags.IGNORE_AUTOREPEAT | Meta.KeyBindingFlags.TRIGGER_RELEASE,
                 run: () => this.#onDictationKey(),
             },
             [Key.toggleRecording]: {
@@ -131,14 +139,12 @@ export default class MurmurExtension extends Extension {
         };
         const modes = Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW;
         for (const key of SHORTCUTS) {
-            if (settings.get_strv(key).length === 0)
-                continue;
+            if (settings.get_strv(key).length === 0) continue;
             const {flags, run} = shortcuts[key];
             const id = Main.wm.addKeybinding(key, settings, flags, modes, () => {
                 run()?.catch(error => console.error(`murmur: ${errorMessage(error)}`));
             });
-            if (id)
-                this.#bound.add(key);
+            if (id) this.#bound.add(key);
         }
     }
 
@@ -147,22 +153,19 @@ export default class MurmurExtension extends Extension {
     #onDictationKey(): Promise<void> | undefined {
         const dictation = this.#dictation;
         const settings = this.#settings;
-        if (!dictation || !settings)
-            return undefined;
+        if (!dictation || !settings) return undefined;
         if (Clutter.get_current_event().type() === Clutter.EventType.KEY_RELEASE) {
             dictation.release();
             return undefined;
         }
         const modifier = loneModifier(readAccelerator(settings, Key.toggleDictation));
-        if (!modifier)
-            return dictation.press();
+        if (!modifier) return dictation.press();
         dictation.pressAlone(modifier);
         return undefined;
     }
 
     #unbindShortcuts(): void {
-        for (const key of this.#bound)
-            Main.wm.removeKeybinding(key);
+        for (const key of this.#bound) Main.wm.removeKeybinding(key);
         this.#bound.clear();
     }
 }

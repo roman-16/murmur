@@ -28,19 +28,16 @@ export class UploadTranscription implements Transcription {
     async start(): Promise<void> {}
 
     audio(chunk: Uint8Array): void {
-        if (this.#ended)
-            return;
+        if (this.#ended) return;
         this.#chunks.push(chunk);
         this.#recorded += chunk.length;
     }
 
     end(): void {
-        if (this.#ended)
-            return;
+        if (this.#ended) return;
         this.#ended = true;
         this.#transcribe().catch(error => {
-            if (!isCancelled(error))
-                this.#settle(new Error(errorMessage(error)));
+            if (!isCancelled(error)) this.#settle(new Error(errorMessage(error)));
         });
     }
 
@@ -49,8 +46,7 @@ export class UploadTranscription implements Transcription {
     }
 
     async #transcribe(): Promise<void> {
-        if (this.#settled)
-            return;
+        if (this.#settled) return;
         if (this.#recorded === 0) {
             this.#settle('');
             return;
@@ -90,16 +86,13 @@ export class UploadTranscription implements Transcription {
     }
 
     #settle(outcome: Error | string): void {
-        if (this.#settled)
-            return;
+        if (this.#settled) return;
         this.#settled = true;
         this.#release();
         this.#chunks = [];
         this.#recorded = 0;
-        if (typeof outcome === 'string')
-            this.#completion.resolve(outcome);
-        else
-            this.#completion.reject(outcome);
+        if (typeof outcome === 'string') this.#completion.resolve(outcome);
+        else this.#completion.reject(outcome);
     }
 }
 

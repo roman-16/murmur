@@ -43,13 +43,13 @@ export function folderOf(pin: Pin): string {
 }
 
 export function keptOf(wanted: Pin[]): Set<string> {
-    return new Set(wanted.flatMap(pin => isWheel(pin) ? [pin.name, folderOf(pin)] : [pin.name]));
+    return new Set(wanted.flatMap(pin => (isWheel(pin) ? [pin.name, folderOf(pin)] : [pin.name])));
 }
 
 export function missingOf(wanted: Pin[], installed: Installed): Pin[] {
-    return wanted.filter(pin => isWheel(pin)
-        ? !installed.unpacked.has(folderOf(pin))
-        : !isDownloaded(pin, installed));
+    return wanted.filter(pin =>
+        isWheel(pin) ? !installed.unpacked.has(folderOf(pin)) : !isDownloaded(pin, installed),
+    );
 }
 
 export function isDownloaded(pin: Pin, installed: Installed): boolean {
@@ -63,7 +63,8 @@ export function planOf(missing: Pin[], installed: Installed): DownloadPlan {
         hosts: [...new Set(fetched.map(pin => hostOf(pin.url)))].sort(),
         offer: {
             engine: versionOf(missing, 'engine'),
-            helpers: missing.filter(pin => pin.purpose === 'speakers' || pin.purpose === 'speech').length,
+            helpers: missing.filter(pin => pin.purpose === 'speakers' || pin.purpose === 'speech')
+                .length,
             transcribe: versionOf(missing, 'transcribe'),
         },
     };
@@ -83,18 +84,21 @@ function versionOf(pins: Pin[], purpose: Purpose): string | null {
 
 function nameOf(pins: Pin[], purpose: Purpose): string {
     const pin = pins.find(candidate => candidate.purpose === purpose);
-    if (!pin)
-        throw new Error(`engine.json names no ${purpose} model`);
+    if (!pin) throw new Error(`engine.json names no ${purpose} model`);
     return pin.name;
 }
 
 function pinOf(file: unknown): Pin {
-    if (!isRecord(file) || typeof file.name !== 'string' || typeof file.sha256 !== 'string' ||
-        typeof file.size !== 'number' || typeof file.url !== 'string')
+    if (
+        !isRecord(file) ||
+        typeof file.name !== 'string' ||
+        typeof file.sha256 !== 'string' ||
+        typeof file.size !== 'number' ||
+        typeof file.url !== 'string'
+    )
         throw new Error('engine.json lists a file it does not describe');
     const purpose = PURPOSES.find(known => known === file.purpose);
-    if (!purpose)
-        throw new Error(`engine.json gives ${file.name} no purpose Murmur knows`);
+    if (!purpose) throw new Error(`engine.json gives ${file.name} no purpose Murmur knows`);
     return {
         machine: typeof file.machine === 'string' ? file.machine : null,
         name: file.name,

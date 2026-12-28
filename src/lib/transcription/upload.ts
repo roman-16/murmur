@@ -44,7 +44,9 @@ export class Refusal extends Error {
     }
 }
 
-type Reply = {answer: Answer} | {reason: string; retry: boolean; retryAfter: number | null; status: number};
+type Reply =
+    | {answer: Answer}
+    | {reason: string; retry: boolean; retryAfter: number | null; status: number};
 
 type Outcome = {error: unknown} | {reply: Reply};
 
@@ -56,28 +58,35 @@ type Payload = {bytes: GLib.Bytes; type: string};
 
 export async function transcribeUpload(upload: Upload): Promise<Answer> {
     const {audio, cancellable} = upload;
-    const payload = payloadOf(upload.body, await fromAsync(
-        callback => audio.load_contents_async(cancellable, callback),
-        result => audio.load_contents_finish(result)[1]));
+    const payload = payloadOf(
+        upload.body,
+        await fromAsync(
+            callback => audio.load_contents_async(cancellable, callback),
+            result => audio.load_contents_finish(result)[1],
+        ),
+    );
     const patience = patienceFor(upload.seconds);
     for (let attempt = 0; ; attempt++) {
         const reply = await sendHedged(upload, payload, patience);
-        if ('answer' in reply)
-            return reply.answer;
+        if ('answer' in reply) return reply.answer;
         const delay = RETRY_DELAYS_SECONDS[attempt];
-        if (!reply.retry || delay === undefined)
-            throw new Refusal(reply.status, reply.reason);
-        await wait(Math.min(reply.retryAfter ?? delay, Math.max(...RETRY_DELAYS_SECONDS)),
-            cancellable);
+        if (!reply.retry || delay === undefined) throw new Refusal(reply.status, reply.reason);
+        await wait(
+            Math.min(reply.retryAfter ?? delay, Math.max(...RETRY_DELAYS_SECONDS)),
+            cancellable,
+        );
     }
 }
 
 export async function transcribeDictation(
-    dictation: Omit<Upload, 'audio' | 'seconds'> & {audio: Uint8Array}): Promise<Answer> {
-    const reply = await send(dictation, payloadOf(dictation.body, dictation.audio),
-        DICTATION_TIMEOUT_SECONDS);
-    if ('answer' in reply)
-        return reply.answer;
+    dictation: Omit<Upload, 'audio' | 'seconds'> & {audio: Uint8Array},
+): Promise<Answer> {
+    const reply = await send(
+        dictation,
+        payloadOf(dictation.body, dictation.audio),
+        DICTATION_TIMEOUT_SECONDS,
+    );
+    if ('answer' in reply) return reply.answer;
     throw new Refusal(reply.status, reply.reason);
 }
 
@@ -96,10 +105,10 @@ async function sendHedged(upload: Upload, payload: Payload, patience: Patience):
     try {
         const first = outcomeOf(send(request, payload, patience.timeout));
         const early = await Promise.race([first, wait(patience.hedge, requests).then(() => null)]);
-        return replyOf(early ?? await firstAnswer([
-            first,
-            outcomeOf(send(request, payload, patience.timeout)),
-        ]));
+        return replyOf(
+            early ??
+                (await firstAnswer([first, outcomeOf(send(request, payload, patience.timeout))])),
+        );
     } finally {
         release();
         requests.cancel();
@@ -107,7 +116,10 @@ async function sendHedged(upload: Upload, payload: Payload, patience: Patience):
 }
 
 function outcomeOf(reply: Promise<Reply>): Promise<Outcome> {
-    return reply.then(settled => ({reply: settled}), (error: unknown) => ({error}));
+    return reply.then(
+        settled => ({reply: settled}),
+        (error: unknown) => ({error}),
+    );
 }
 
 function firstAnswer(outcomes: Promise<Outcome>[]): Promise<Outcome> {
@@ -116,8 +128,7 @@ function firstAnswer(outcomes: Promise<Outcome>[]): Promise<Outcome> {
         for (const outcome of outcomes) {
             void outcome.then(settled => {
                 unsettled--;
-                if (answered(settled) || unsettled === 0)
-                    resolve(settled);
+                if (answered(settled) || unsettled === 0) resolve(settled);
             });
         }
     });
@@ -128,8 +139,7 @@ function answered(outcome: Outcome): boolean {
 }
 
 function replyOf(outcome: Outcome): Reply {
-    if ('error' in outcome)
-        throw outcome.error;
+    if ('error' in outcome) throw outcome.error;
     return outcome.reply;
 }
 
@@ -165,8 +175,10 @@ function partsOf(body: Body): Parts {
     const boundary = `murmur-${GLib.uuid_string_random()}`;
     return {
         head: [
-            ...body.fields.map(([name, value]) =>
-                `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`),
+            ...body.fields.map(
+                ([name, value]) =>
+                    `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`,
+            ),
             `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.${body.format}"\r\n`,
             `Content-Type: audio/${body.format}\r\n\r\n`,
         ].join(''),
@@ -176,8 +188,10 @@ function partsOf(body: Body): Parts {
 }
 
 async function send(
-    request: {apiKey: string; cancellable: Gio.Cancellable; url: string}, payload: Payload,
-    timeout: number): Promise<Reply> {
+    request: {apiKey: string; cancellable: Gio.Cancellable; url: string},
+    payload: Payload,
+    timeout: number,
+): Promise<Reply> {
     const http = new Soup.Session({timeout});
     const message = Soup.Message.new('POST', endpoint(request.url));
     message.get_request_headers().append('Authorization', `Bearer ${request.apiKey}`);
@@ -190,12 +204,17 @@ async function send(
     let data: GLib.Bytes;
     try {
         data = await fromAsync(
-            callback => http.send_and_read_async(
-                message, GLib.PRIORITY_DEFAULT, request.cancellable, callback),
-            result => http.send_and_read_finish(result));
+            callback =>
+                http.send_and_read_async(
+                    message,
+                    GLib.PRIORITY_DEFAULT,
+                    request.cancellable,
+                    callback,
+                ),
+            result => http.send_and_read_finish(result),
+        );
     } catch (error) {
-        if (isCancelled(error))
-            throw error;
+        if (isCancelled(error)) throw error;
         return {reason: errorMessage(error), retry: true, retryAfter: null, status: 0};
     }
 
@@ -204,16 +223,16 @@ async function send(
     if (status < 200 || status >= 300) {
         const reason = answer?.error ?? answer?.message ?? answer?.detail;
         return {
-            reason: reason === undefined
-                ? `the service answered ${status}`
-                : errorText(reason as {message?: string} | string),
+            reason:
+                reason === undefined
+                    ? `the service answered ${status}`
+                    : errorText(reason as {message?: string} | string),
             retry: status === 429 || status >= 500,
             retryAfter: retryAfter(message),
             status,
         };
     }
-    if (!answer)
-        throw new Error('the service sent no transcription');
+    if (!answer) throw new Error('the service sent no transcription');
     return {answer};
 }
 
@@ -221,21 +240,24 @@ function giveUpWhenUnanswered(socket: Gio.Socket): void {
     socket.set_keepalive(true);
     socket.set_option(Gio.SocketProtocol.TCP, LINUX_TCP_KEEPIDLE, KEEPALIVE_IDLE_SECONDS);
     socket.set_option(Gio.SocketProtocol.TCP, LINUX_TCP_KEEPINTVL, KEEPALIVE_INTERVAL_SECONDS);
-    socket.set_option(Gio.SocketProtocol.TCP, LINUX_TCP_USER_TIMEOUT,
-        UNANSWERED_CONNECTION_SECONDS * 1000);
+    socket.set_option(
+        Gio.SocketProtocol.TCP,
+        LINUX_TCP_USER_TIMEOUT,
+        UNANSWERED_CONNECTION_SECONDS * 1000,
+    );
 }
 
 export function textOf(answer: Answer): string {
-    if (typeof answer.text !== 'string')
-        throw new Error('the service sent no transcription');
+    if (typeof answer.text !== 'string') throw new Error('the service sent no transcription');
     return answer.text;
 }
 
 export function listOf(answer: Answer, key: string): Record<string, unknown>[] {
     const list = answer[key];
     return Array.isArray(list)
-        ? list.filter((item): item is Record<string, unknown> =>
-            typeof item === 'object' && item !== null)
+        ? list.filter(
+              (item): item is Record<string, unknown> => typeof item === 'object' && item !== null,
+          )
         : [];
 }
 
@@ -246,11 +268,10 @@ function retryAfter(message: Soup.Message): number | null {
 }
 
 function parse(data: Uint8Array | null): Answer | null {
-    if (!data)
-        return null;
+    if (!data) return null;
     try {
         const answer: unknown = JSON.parse(new TextDecoder().decode(data));
-        return typeof answer === 'object' && answer !== null ? answer as Answer : null;
+        return typeof answer === 'object' && answer !== null ? (answer as Answer) : null;
     } catch {
         return null;
     }

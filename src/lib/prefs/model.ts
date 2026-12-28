@@ -45,8 +45,7 @@ export function makeModelRow(settings: Gio.Settings): Adw.ComboRow {
 
     row.connect('notify::selected', () => {
         const id = ids[row.selected];
-        if (!syncing && id)
-            settings.set_string(Key.openrouterModel, id);
+        if (!syncing && id) settings.set_string(Key.openrouterModel, id);
     });
     settings.connect(`changed::${Key.openrouterModel}`, show);
 
@@ -57,8 +56,9 @@ export function makeModelRow(settings: Gio.Settings): Adw.ComboRow {
         })
         .catch(error => {
             console.debug(`murmur: openrouter models: ${errorMessage(error)}`);
-            row.subtitle =
-                _('openrouter.ai could not be reached, so only the model already set is listed');
+            row.subtitle = _(
+                'openrouter.ai could not be reached, so only the model already set is listed',
+            );
         });
 
     return row;
@@ -69,21 +69,21 @@ async function fetchModels(): Promise<Model[]> {
     const message = Soup.Message.new('GET', MODELS_URL);
     const reply = await fromAsync(
         callback => http.send_and_read_async(message, GLib.PRIORITY_DEFAULT, null, callback),
-        result => http.send_and_read_finish(result));
+        result => http.send_and_read_finish(result),
+    );
 
     const status = message.status_code;
-    if (status !== Soup.Status.OK)
-        throw new Error(`openrouter.ai answered ${status}`);
+    if (status !== Soup.Status.OK) throw new Error(`openrouter.ai answered ${status}`);
 
     const data = reply.get_data();
-    if (!data)
-        throw new Error('openrouter.ai answered nothing');
+    if (!data) throw new Error('openrouter.ai answered nothing');
 
-    const answer = JSON.parse(new TextDecoder().decode(data)) as
-        {data?: {id?: string; name?: string}[]};
+    const answer = JSON.parse(new TextDecoder().decode(data)) as {
+        data?: {id?: string; name?: string}[];
+    };
     return (answer.data ?? [])
-        .flatMap(model => typeof model.id === 'string'
-            ? [{id: model.id, name: model.name ?? model.id}]
-            : [])
+        .flatMap(model =>
+            typeof model.id === 'string' ? [{id: model.id, name: model.name ?? model.id}] : [],
+        )
         .sort((one, other) => one.name.localeCompare(other.name));
 }

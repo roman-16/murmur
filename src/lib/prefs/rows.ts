@@ -16,12 +16,14 @@ export type Choice = {
 };
 
 export function showWhileSelected(
-    widget: Gtk.Widget, settings: Gio.Settings, id: ProviderId,
-    onShown: () => void = () => {}): void {
+    widget: Gtk.Widget,
+    settings: Gio.Settings,
+    id: ProviderId,
+    onShown: () => void = () => {},
+): void {
     const sync = () => {
         const selected = readProvider(settings) === id;
-        if (selected && !widget.visible)
-            onShown();
+        if (selected && !widget.visible) onShown();
         widget.visible = selected;
     };
     widget.visible = false;
@@ -47,8 +49,7 @@ export function makePresetRow(
         let best = 0;
         presets.forEach((preset, index) => {
             const bestValue = presets[best]?.value ?? 0;
-            if (Math.abs(preset.value - value) < Math.abs(bestValue - value))
-                best = index;
+            if (Math.abs(preset.value - value) < Math.abs(bestValue - value)) best = index;
         });
         return best;
     };
@@ -59,8 +60,7 @@ export function makePresetRow(
 
     row.connect('notify::selected', () => {
         const preset = presets[row.selected];
-        if (preset)
-            settings.set_int(key, preset.value);
+        if (preset) settings.set_int(key, preset.value);
     });
     settings.connect(`changed::${key}`, sync);
     return row;
@@ -87,8 +87,7 @@ export function makeChoiceRow(
 
     row.connect('notify::selected', () => {
         const choice = choices[row.selected];
-        if (choice)
-            settings.set_string(key, choice.value);
+        if (choice) settings.set_string(key, choice.value);
     });
     settings.connect(`changed::${key}`, sync);
     return row;

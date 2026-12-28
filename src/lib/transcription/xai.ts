@@ -8,7 +8,7 @@ import {
     type StreamProtocol,
     termsWithin,
     type TranscriptionEvent,
-    unhandled
+    unhandled,
 } from './provider.js';
 import {type Answer, listOf, textOf, transcribeUpload} from './upload.js';
 
@@ -77,8 +77,10 @@ export class XaiProtocol implements StreamProtocol {
             case 'transcript.done':
                 return [{kind: 'done', text: this.#transcribed(event.text?.trim() ?? '')}];
             case 'transcript.partial':
-                this.#take({start: event.start ?? 0, text: event.text?.trim() ?? ''},
-                    event.is_final === true);
+                this.#take(
+                    {start: event.start ?? 0, text: event.text?.trim() ?? ''},
+                    event.is_final === true,
+                );
                 return [{kind: 'transcript', text: this.#displayed()}];
             default:
                 return unhandled(event);
@@ -91,8 +93,7 @@ export class XaiProtocol implements StreamProtocol {
             return;
         }
         this.#interim = null;
-        if (!segment.text)
-            return;
+        if (!segment.text) return;
         this.#finals = this.#finals.filter(earlier => earlier.start < segment.start);
         this.#finals.push(segment);
     }
@@ -118,38 +119,43 @@ export class XaiProtocol implements StreamProtocol {
 }
 
 export function xaiRecording(options: Options): RecordingTranscriber {
-    return async (audio, {diarize, seconds}, cancellable) => transcribed(await transcribeUpload({
-        apiKey: options.apiKey,
-        audio,
-        body: {
-            fields: [
-                ...(diarize ? [['diarize', 'true'] as [string, string]] : []),
-                ...termsWithin(options.terms, TERMS)
-                    .map(term => ['keyterm', term] as [string, string]),
-            ],
-            format: 'ogg',
-            kind: 'form',
-        },
-        cancellable,
-        seconds,
-        url: RECORDING_URL,
-    }));
+    return async (audio, {diarize, seconds}, cancellable) =>
+        transcribed(
+            await transcribeUpload({
+                apiKey: options.apiKey,
+                audio,
+                body: {
+                    fields: [
+                        ...(diarize ? [['diarize', 'true'] as [string, string]] : []),
+                        ...termsWithin(options.terms, TERMS).map(
+                            term => ['keyterm', term] as [string, string],
+                        ),
+                    ],
+                    format: 'ogg',
+                    kind: 'form',
+                },
+                cancellable,
+                seconds,
+                url: RECORDING_URL,
+            }),
+        );
 }
 
 function transcribed(answer: Answer): Transcribed {
     const words = listOf(answer, 'words');
-    if (words.length === 0)
-        return untimed(textOf(answer));
+    if (words.length === 0) return untimed(textOf(answer));
     return {
         timed: true,
-        utterances: utterancesOf(words.map(word => {
-            const start = numberOr(word.start, 0);
-            return {
-                end: numberOr(word.end, start),
-                speaker: typeof word.speaker === 'number' ? String(word.speaker) : null,
-                start,
-                text: typeof word.text === 'string' ? word.text : '',
-            };
-        })),
+        utterances: utterancesOf(
+            words.map(word => {
+                const start = numberOr(word.start, 0);
+                return {
+                    end: numberOr(word.end, start),
+                    speaker: typeof word.speaker === 'number' ? String(word.speaker) : null,
+                    start,
+                    text: typeof word.text === 'string' ? word.text : '',
+                };
+            }),
+        ),
     };
 }

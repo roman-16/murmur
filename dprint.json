@@ -1,0 +1,38 @@
+{
+  "$schema": "https://dprint.dev/schemas/v0.json",
+  "lineWidth": 100,
+  "markdown": {
+    "emphasisKind": "asterisks",
+    "table.skipFormat": true
+  },
+  "oxc": {
+    "arrowParentheses": "asNeeded",
+    "bracketSpacing": false,
+    "css.enabled": false,
+    "indentWidth": 4,
+    "json.enabled": false,
+    "jsonc.enabled": false,
+    "markdown.enabled": false,
+    "quoteStyle": "single",
+    "sortImports": {
+      "newlinesBetween": false,
+      "partitionByNewline": true
+    },
+    "toml.enabled": false,
+    "yaml.enabled": false
+  },
+  "plugins": [
+    "npm:@dprint/json",
+    "npm:@dprint/markdown",
+    "npm:@dprint/nix",
+    "npm:@dprint/oxc",
+    "npm:@dprint/shfmt",
+    "npm:@dprint/toml",
+    "npm:dprint-plugin-malva",
+    "npm:dprint-plugin-yaml"
+  ],
+  "shfmt": {
+    "indentWidth": 4,
+    "useTabs": false
+  }
+}

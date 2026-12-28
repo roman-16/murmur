@@ -30,18 +30,25 @@ export const Key = {
 
 export type ShortcutKey = typeof Key.toggleDictation | typeof Key.toggleRecording;
 
-export const LONE_MODIFIERS =
-    ['Alt_L', 'Alt_R', 'Control_L', 'Control_R', 'ISO_Level3_Shift', 'Shift_L', 'Shift_R'] as const;
+export const LONE_MODIFIERS = [
+    'Alt_L',
+    'Alt_R',
+    'Control_L',
+    'Control_R',
+    'ISO_Level3_Shift',
+    'Shift_L',
+    'Shift_R',
+] as const;
 
-export type LoneModifier = typeof LONE_MODIFIERS[number];
+export type LoneModifier = (typeof LONE_MODIFIERS)[number];
 
 export const BUBBLE_POSITIONS = ['bottom', 'top'] as const;
 
-export type BubblePosition = typeof BUBBLE_POSITIONS[number];
+export type BubblePosition = (typeof BUBBLE_POSITIONS)[number];
 
 export const MEDIA_CHOICES = ['keep-playing', 'pause', 'quieter'] as const;
 
-export type MediaChoice = typeof MEDIA_CHOICES[number];
+export type MediaChoice = (typeof MEDIA_CHOICES)[number];
 
 export type LocalConfig = {kind: 'local'; model: string; settings: ModelSettings; terms: string[]};
 
@@ -85,7 +92,9 @@ export function readProvider(settings: Gio.Settings): ProviderId {
 }
 
 export function readProviderConfig(
-    settings: Gio.Settings, id: ProviderId = readProvider(settings)): ProviderConfig {
+    settings: Gio.Settings,
+    id: ProviderId = readProvider(settings),
+): ProviderConfig {
     const terms = readTerms(settings);
     switch (id) {
         case 'local': {
@@ -107,24 +116,26 @@ export function readProviderConfig(
 }
 
 export function readModelSettings(settings: Gio.Settings, model: string): ModelSettings {
-    const all = settings.get_value(Key.localModelSettings)
+    const all = settings
+        .get_value(Key.localModelSettings)
         .recursiveUnpack<Record<string, ModelSettings>>();
     return all[model] ?? {};
 }
 
 export function writeModelSetting(
-    settings: Gio.Settings, model: string, name: string, value: GLib.Variant | null): void {
-    const all = settings.get_value(Key.localModelSettings)
+    settings: Gio.Settings,
+    model: string,
+    name: string,
+    value: GLib.Variant | null,
+): void {
+    const all = settings
+        .get_value(Key.localModelSettings)
         .deepUnpack<Record<string, Record<string, GLib.Variant>>>();
     const own = {...all[model]};
-    if (value)
-        own[name] = value;
-    else
-        delete own[name];
-    if (Object.keys(own).length > 0)
-        all[model] = own;
-    else
-        delete all[model];
+    if (value) own[name] = value;
+    else delete own[name];
+    if (Object.keys(own).length > 0) all[model] = own;
+    else delete all[model];
     settings.set_value(Key.localModelSettings, new GLib.Variant('a{sa{sv}}', all));
 }
 
@@ -133,7 +144,14 @@ export function readTerms(settings: Gio.Settings): string[] {
 }
 
 export function termsOf(text: string): string[] {
-    return [...new Set(text.split(',').map(term => term.trim().replace(/\s+/g, ' ')).filter(Boolean))];
+    return [
+        ...new Set(
+            text
+                .split(',')
+                .map(term => term.trim().replace(/\s+/g, ' '))
+                .filter(Boolean),
+        ),
+    ];
 }
 
 export function readAccelerator(settings: Gio.Settings, key: ShortcutKey): string {
@@ -147,8 +165,7 @@ export function loneModifier(accelerator: string): LoneModifier | null {
 export function readIntRange(settings: Gio.Settings, key: string): {lower: number; upper: number} {
     const schemaKey = settings.settings_schema.get_key(key);
     const range = schemaKey.get_range().get_child_value(1).get_variant();
-    if (!range)
-        throw new Error(`${key} has no range in the schema`);
+    if (!range) throw new Error(`${key} has no range in the schema`);
 
     const [lower, upper] = range.deep_unpack() as [number, number];
     return {lower, upper};
@@ -161,19 +178,21 @@ function cappedSeconds(settings: Gio.Settings, kind: ProviderId): number {
 }
 
 function readChoice<Choice extends string>(
-    settings: Gio.Settings, key: string, choices: readonly Choice[]): Choice {
+    settings: Gio.Settings,
+    key: string,
+    choices: readonly Choice[],
+): Choice {
     const nick = settings.get_string(key);
     const choice = choices.find(each => each === nick);
-    if (!choice)
-        throw new Error(`${key} holds ${nick}, which Murmur does not know`);
+    if (!choice) throw new Error(`${key} holds ${nick}, which Murmur does not know`);
     return choice;
 }
 
 function schemaProvider(settings: Gio.Settings): ProviderId {
-    const nick = settings.settings_schema.get_key(Key.transcriptionProvider)
+    const nick = settings.settings_schema
+        .get_key(Key.transcriptionProvider)
         .get_default_value()
         .deep_unpack() as string;
-    if (!isProviderId(nick))
-        throw new Error(`no transcription service is named ${nick}`);
+    if (!isProviderId(nick)) throw new Error(`no transcription service is named ${nick}`);
     return nick;
 }

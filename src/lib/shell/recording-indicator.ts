@@ -49,8 +49,7 @@ export class RecordingIndicator {
         menuItem(menu, 'Discard…', () => this.#confirmDiscard());
 
         Main.panel.addToStatusArea(`murmur-recording-${++serial}`, this.#button, 0, 'right');
-        if (options.transcribing)
-            this.transcribing();
+        if (options.transcribing) this.transcribing();
     }
 
     destroy(): void {
@@ -60,8 +59,7 @@ export class RecordingIndicator {
 
     set elapsed(seconds: number) {
         this.#elapsedSeconds = seconds;
-        if (!this.#transcribing)
-            this.#label.text = clock(seconds);
+        if (!this.#transcribing) this.#label.text = clock(seconds);
     }
 
     set locked(locked: boolean) {
@@ -92,10 +90,12 @@ export class RecordingIndicator {
 
     #confirmDiscard(): void {
         const dialog = new ModalDialog.ModalDialog({destroyOnClose: true});
-        dialog.contentLayout.add_child(new Dialog.MessageDialogContent({
-            description: 'The audio is deleted and nothing is transcribed.',
-            title: `Discard ${duration(this.#elapsedSeconds)} of recording?`,
-        }));
+        dialog.contentLayout.add_child(
+            new Dialog.MessageDialogContent({
+                description: 'The audio is deleted and nothing is transcribed.',
+                title: `Discard ${duration(this.#elapsedSeconds)} of recording?`,
+            }),
+        );
         dialog.setButtons([
             {action: () => dialog.close(), key: Clutter.KEY_Escape, label: 'Cancel'},
             {
@@ -107,8 +107,7 @@ export class RecordingIndicator {
             },
         ]);
         dialog.connect('destroy', () => {
-            if (this.#dialog === dialog)
-                this.#dialog = null;
+            if (this.#dialog === dialog) this.#dialog = null;
         });
         this.#dialog = dialog;
         dialog.open();

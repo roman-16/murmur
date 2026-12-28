@@ -29,9 +29,9 @@ Which service transcribes your dictations and your recordings. Only the chosen o
 
 Mistral Voxtral is the default. Grok is the most accurate of the three while you speak - first on Artificial Analysis's English streaming benchmark in September 2026, with 2.7% of words wrong - costs less, and ends no dictation of its own. Its key works once the xAI account holds credit.
 
-With Grok a dictation streams to its realtime model while you speak. With Mistral and OpenRouter it is sent when you stop, whole, and no words appear under the bubble's waveform; they arrive in the field a moment after you stop, and everything else - the waveform, the menu, where the words go - is the same. Mistral transcribes a dictation with Voxtral Small Transcribe 3, the model it uses for recordings, which is half the price of its realtime one and takes your names and terms. It is sent in one request, so it ends after ten minutes.
+With Grok a dictation streams to its realtime model while you speak. With Mistral and OpenRouter it is sent when you stop, whole, and no words appear under the bubble's waveform; they arrive in the field a moment after you stop, and everything else - the waveform, the menu, where the words go - is the same. Mistral transcribes a dictation with Voxtral Small Transcribe 3.1, the model it uses for recordings, which is half the price of its realtime one and takes your names and terms. It is sent in one request, so it ends after ten minutes.
 
-A recording goes up when it stops, in pieces of at most the [**Piece length**](#piece-length), ten minutes by default, to the service's model for files: Grok's own, Voxtral Small Transcribe 3 with Mistral, and the model you picked with OpenRouter. Your microphone and what the computer plays are sent as separate requests, each billed for its own length, so a call where both sides talk throughout costs about twice what its length alone would; a channel with nothing on it for a whole piece is not sent.
+A recording goes up when it stops, in pieces of at most the [**Piece length**](#piece-length), ten minutes by default, to the service's model for files: Grok's own, Voxtral Small Transcribe 3.1 with Mistral, and the model you picked with OpenRouter. Your microphone and what the computer plays are sent as separate requests, each billed for its own length, so a call where both sides talk throughout costs about twice what its length alone would; a channel with nothing on it for a whole piece is not sent.
 
 OpenRouter is one key for every transcription model it serves - Whisper, Deepgram Nova, Voxtral, Parakeet, and whatever it adds next. It does not say which of them can tell speakers apart, time what they heard or take names and terms, so Murmur asks for all of it and gives up what a model turns away, one thing at a time, for the rest of the session. The providers behind it give a request about a minute, so a model slow on a ten-minute piece can fail a recording; its audio stays, for a **Retry** with a shorter [**Piece length**](#piece-length), or another service.
 
@@ -178,8 +178,9 @@ microphone: Jabra Evolve2 65 Mono
 network: Home
 output: Jabra Evolve2 65 Stereo
 started: 2026-03-26T19:33:40
-transcribed-by: Mistral Voxtral (voxtral-small-transcribe-3)
+transcribed-by: Mistral Voxtral (voxtral-small-transcribe-3-1)
 ---
+
 19:33:40 [focused] Discord: "#general | Valheim crew - Discord"
 19:33:40 [playing] Discord
 19:33:40 [on a call] Discord has the microphone

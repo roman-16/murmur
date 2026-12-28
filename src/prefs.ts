@@ -3,7 +3,7 @@ import Gio from 'gi://Gio';
 
 import {
     ExtensionPreferences,
-    gettext as _
+    gettext as _,
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {History} from './lib/history.js';
@@ -72,12 +72,14 @@ export default class MurmurPreferences extends ExtensionPreferences {
 
 function serviceGroup(window: Adw.PreferencesWindow, settings: Gio.Settings): Adw.PreferencesGroup {
     const group = new Adw.PreferencesGroup();
-    group.add(makeChoiceRow(settings, Key.transcriptionProvider, {
-        title: _('Service'),
-        choices: PROVIDER_IDS
-            .map(id => ({label: PROVIDERS[id].label, value: id}))
-            .sort((first, second) => first.label.localeCompare(second.label)),
-    }));
+    group.add(
+        makeChoiceRow(settings, Key.transcriptionProvider, {
+            title: _('Service'),
+            choices: PROVIDER_IDS.map(id => ({label: PROVIDERS[id].label, value: id})).sort(
+                (first, second) => first.label.localeCompare(second.label),
+            ),
+        }),
+    );
     group.add(makeTermsRow(window, settings));
     return group;
 }
@@ -118,40 +120,50 @@ function apiKeyRow(settings: Gio.Settings, key: string): Adw.PasswordEntryRow {
 }
 
 function dictationGroup(
-    window: Adw.PreferencesWindow, settings: Gio.Settings): Adw.PreferencesGroup {
+    window: Adw.PreferencesWindow,
+    settings: Gio.Settings,
+): Adw.PreferencesGroup {
     const group = new Adw.PreferencesGroup();
 
-    group.add(makeShortcutRow(window, settings, Key.toggleDictation, {
-        loneModifiers: true,
-        title: _('Dictation shortcut'),
-        subtitle: _('Tap to start and stop, or hold while you speak'),
-    }));
+    group.add(
+        makeShortcutRow(window, settings, Key.toggleDictation, {
+            loneModifiers: true,
+            title: _('Dictation shortcut'),
+            subtitle: _('Tap to start and stop, or hold while you speak'),
+        }),
+    );
 
     const positionLabels: Record<BubblePosition, string> = {
         bottom: _('Bottom'),
         top: _('Top'),
     };
-    group.add(makeChoiceRow(settings, Key.bubblePosition, {
-        title: _('Bubble position'),
-        choices: BUBBLE_POSITIONS.map(value => ({label: positionLabels[value], value})),
-    }));
+    group.add(
+        makeChoiceRow(settings, Key.bubblePosition, {
+            title: _('Bubble position'),
+            choices: BUBBLE_POSITIONS.map(value => ({label: positionLabels[value], value})),
+        }),
+    );
 
     group.add(maxDictationRow(settings));
-    group.add(makeSpinRow(settings, Key.silenceSeconds, {
-        title: _('Stop after silence'),
-        subtitle: _('Seconds of silence that end a dictation, or 0 to keep listening'),
-        step: 1,
-    }));
+    group.add(
+        makeSpinRow(settings, Key.silenceSeconds, {
+            title: _('Stop after silence'),
+            subtitle: _('Seconds of silence that end a dictation, or 0 to keep listening'),
+            step: 1,
+        }),
+    );
     const mediaLabels: Record<MediaChoice, string> = {
         'keep-playing': _('Keep playing'),
         pause: _('Pause'),
         quieter: _('Play quieter'),
     };
-    group.add(makeChoiceRow(settings, Key.mediaWhileDictating, {
-        title: _('Media while dictating'),
-        subtitle: _('Browsers, music players and any app with media controls'),
-        choices: MEDIA_CHOICES.map(value => ({label: mediaLabels[value], value})),
-    }));
+    group.add(
+        makeChoiceRow(settings, Key.mediaWhileDictating, {
+            title: _('Media while dictating'),
+            subtitle: _('Browsers, music players and any app with media controls'),
+            choices: MEDIA_CHOICES.map(value => ({label: mediaLabels[value], value})),
+        }),
+    );
     return group;
 }
 
@@ -165,11 +177,12 @@ function maxDictationRow(settings: Gio.Settings): Adw.SpinRow {
         const {dictationSeconds, vendor} = PROVIDERS[readProvider(settings)];
         row.adjustment.upper =
             dictationSeconds ?? readIntRange(settings, Key.maxDictationSeconds).upper;
-        row.subtitle = dictationSeconds === undefined
-            ? _('Seconds after which a dictation stops on its own')
-            : _('Seconds after which a dictation stops on its own, at most %d minutes with %s')
-                .replace('%d', String(Math.floor(dictationSeconds / 60)))
-                .replace('%s', vendor);
+        row.subtitle =
+            dictationSeconds === undefined
+                ? _('Seconds after which a dictation stops on its own')
+                : _('Seconds after which a dictation stops on its own, at most %d minutes with %s')
+                      .replace('%d', String(Math.floor(dictationSeconds / 60)))
+                      .replace('%s', vendor);
     };
     sync();
 
@@ -177,18 +190,25 @@ function maxDictationRow(settings: Gio.Settings): Adw.SpinRow {
     return row;
 }
 
-function recordingGroup(window: Adw.PreferencesWindow, settings: Gio.Settings): Adw.PreferencesGroup {
+function recordingGroup(
+    window: Adw.PreferencesWindow,
+    settings: Gio.Settings,
+): Adw.PreferencesGroup {
     const group = new Adw.PreferencesGroup();
-    group.add(makeShortcutRow(window, settings, Key.toggleRecording, {
-        title: _('Recording shortcut'),
-        subtitle: _('Records everything you hear and say, then transcribes it'),
-    }));
+    group.add(
+        makeShortcutRow(window, settings, Key.toggleRecording, {
+            title: _('Recording shortcut'),
+            subtitle: _('Records everything you hear and say, then transcribes it'),
+        }),
+    );
     group.add(makeRecordingFolderRow(window, settings));
-    group.add(makeSpinRow(settings, Key.recordingPieceMinutes, {
-        title: _('Piece length'),
-        subtitle: _('Minutes of a recording transcribed at a time, or 0 for all of it at once'),
-        step: 1,
-    }));
+    group.add(
+        makeSpinRow(settings, Key.recordingPieceMinutes, {
+            title: _('Piece length'),
+            subtitle: _('Minutes of a recording transcribed at a time, or 0 for all of it at once'),
+            step: 1,
+        }),
+    );
 
     const contextRow = new Adw.SwitchRow({
         title: _('Note what is on screen and playing'),
@@ -200,23 +220,31 @@ function recordingGroup(window: Adw.PreferencesWindow, settings: Gio.Settings): 
 }
 
 function transcribeFileGroup(
-    window: Adw.PreferencesWindow, settings: Gio.Settings, engine: Engine): Adw.PreferencesGroup {
+    window: Adw.PreferencesWindow,
+    settings: Gio.Settings,
+    engine: Engine,
+): Adw.PreferencesGroup {
     const group = new Adw.PreferencesGroup();
     group.add(makeTranscribeFileRow(window, settings, engine));
     return group;
 }
 
-function insertionGroup(window: Adw.PreferencesWindow, settings: Gio.Settings): Adw.PreferencesGroup {
+function insertionGroup(
+    window: Adw.PreferencesWindow,
+    settings: Gio.Settings,
+): Adw.PreferencesGroup {
     const group = new Adw.PreferencesGroup({title: _('Text insertion')});
 
     group.add(makeDotoolStatusRow(window));
-    group.add(makePresetRow(settings, Key.typingSpeed, {
-        title: _('Typing speed'),
-        subtitle: _('Lower this if characters get dropped or reordered'),
-        presets: TYPING_SPEEDS.map(value => ({
-            value,
-            label: _('%d chars/s').replace('%d', String(value)),
-        })),
-    }));
+    group.add(
+        makePresetRow(settings, Key.typingSpeed, {
+            title: _('Typing speed'),
+            subtitle: _('Lower this if characters get dropped or reordered'),
+            presets: TYPING_SPEEDS.map(value => ({
+                value,
+                label: _('%d chars/s').replace('%d', String(value)),
+            })),
+        }),
+    );
     return group;
 }

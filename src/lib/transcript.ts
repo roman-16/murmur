@@ -70,8 +70,7 @@ export function utterancesOf(words: Utterance[]): Utterance[] {
     let current: Utterance | null = null;
     for (const word of words) {
         const text = word.text.trim();
-        if (!text)
-            continue;
+        if (!text) continue;
         if (current && continues(current, word)) {
             current.text = `${current.text} ${text}`;
             current.end = Math.max(current.end, word.end);
@@ -84,14 +83,14 @@ export function utterancesOf(words: Utterance[]): Utterance[] {
 }
 
 function continues(current: Utterance, word: Utterance): boolean {
-    if (word.speaker !== current.speaker || word.start - current.end >= PAUSE_SECONDS)
-        return false;
+    if (word.speaker !== current.speaker || word.start - current.end >= PAUSE_SECONDS) return false;
     return current.end - current.start < LONG_UTTERANCE_SECONDS || !SENTENCE_END.test(current.text);
 }
 
 export function linesOf(tracks: Track[]): Line[] {
     const spoken = tracks.flatMap((track, index) =>
-        spokenOn(track).map(utterance => ({index, track, utterance})));
+        spokenOn(track).map(utterance => ({index, track, utterance})),
+    );
     spoken.sort((first, second) => first.utterance.start - second.utterance.start);
 
     const numbers = new Map<string, number>();
@@ -107,10 +106,11 @@ export function linesOf(tracks: Track[]): Line[] {
 }
 
 export function written(
-    lines: Line[], startedAt: number | null,
-    surroundings: Surroundings | null = null): string | null {
-    if (lines.length === 0)
-        return null;
+    lines: Line[],
+    startedAt: number | null,
+    surroundings: Surroundings | null = null,
+): string | null {
+    if (lines.length === 0) return null;
     const time = (seconds: number) => clock((startedAt ?? 0) + seconds);
     const said = lines.map(line => {
         const text = oneLine(line.text);
@@ -128,8 +128,10 @@ export function written(
         text: `${time(happened.at)} ${momentText(happened)}`,
     }));
     const timeline = [...around, ...said]
-        .sort((first, second) =>
-            first.start - second.start || Number(second.moment) - Number(first.moment))
+        .sort(
+            (first, second) =>
+                first.start - second.start || Number(second.moment) - Number(first.moment),
+        )
         .map(entry => entry.text);
     return [...(surroundings ? headerLines(surroundings.header) : []), ...timeline].join('\n');
 }
@@ -173,15 +175,13 @@ export function momentText(moment: Moment): string {
 
 function shown(app: string, title: string): string {
     const name = oneLine(title);
-    if (!name)
-        return app;
+    if (!name) return app;
     return app ? `${app}: "${name}"` : `"${name}"`;
 }
 
 function span(seconds: number): string {
-    const [amount, unit] = seconds >= 60
-        ? [Math.round(seconds / 60), 'minute']
-        : [Math.round(seconds), 'second'];
+    const [amount, unit] =
+        seconds >= 60 ? [Math.round(seconds / 60), 'minute'] : [Math.round(seconds), 'second'];
     return `${amount} ${unit}${amount === 1 ? '' : 's'}`;
 }
 
@@ -227,7 +227,13 @@ function spokenOn(track: Track): Spoken[] {
         if (!transcribed?.timed) {
             const text = transcribed?.utterances.map(utterance => utterance.text).join(' ') ?? '';
             if (text)
-                kept.push({end: piece.own.end, id: null, speaker: null, start: piece.own.start, text});
+                kept.push({
+                    end: piece.own.end,
+                    id: null,
+                    speaker: null,
+                    start: piece.own.start,
+                    text,
+                });
             previous = null;
             previousPiece = null;
             handover = piece.own.end;
@@ -242,20 +248,21 @@ function spokenOn(track: Track): Spoken[] {
                 text: utterance.text.trim(),
             }))
             .filter(utterance => utterance.text);
-        const ids: Map<string, number> = previous && previousPiece
-            ? matched(previous, heard, {end: previousPiece.heard.end, start: piece.heard.start})
-            : new Map<string, number>();
+        const ids: Map<string, number> =
+            previous && previousPiece
+                ? matched(previous, heard, {end: previousPiece.heard.end, start: piece.heard.start})
+                : new Map<string, number>();
         const current = heard.map((utterance): Spoken => {
             const {speaker} = utterance;
-            if (speaker === null)
-                return {...utterance, id: null};
-            if (!ids.has(speaker))
-                ids.set(speaker, nextId++);
+            if (speaker === null) return {...utterance, id: null};
+            if (!ids.has(speaker)) ids.set(speaker, nextId++);
             return {...utterance, id: ids.get(speaker) ?? null};
         });
 
-        const own = current.filter(utterance =>
-            (utterance.start + utterance.end) / 2 >= lower && utterance.start < piece.own.end);
+        const own = current.filter(
+            utterance =>
+                (utterance.start + utterance.end) / 2 >= lower && utterance.start < piece.own.end,
+        );
         kept.push(...own);
         handover = Math.max(piece.own.end, ...own.map(utterance => utterance.end));
         previous = current;
@@ -264,19 +271,16 @@ function spokenOn(track: Track): Spoken[] {
     return kept;
 }
 
-function matched(
-    previous: Spoken[], current: Utterance[], shared: Stretch): Map<string, number> {
+function matched(previous: Spoken[], current: Utterance[], shared: Stretch): Map<string, number> {
     const together = new Map<string, {id: number; label: string; seconds: number}>();
     for (const before of previous) {
-        if (before.id === null)
-            continue;
+        if (before.id === null) continue;
         for (const after of current) {
-            if (after.speaker === null)
-                continue;
-            const seconds = Math.min(before.end, after.end, shared.end) -
+            if (after.speaker === null) continue;
+            const seconds =
+                Math.min(before.end, after.end, shared.end) -
                 Math.max(before.start, after.start, shared.start);
-            if (seconds <= 0)
-                continue;
+            if (seconds <= 0) continue;
             const key = `${before.id}:${after.speaker}`;
             const pair = together.get(key) ?? {id: before.id, label: after.speaker, seconds: 0};
             pair.seconds += seconds;
@@ -288,8 +292,7 @@ function matched(
     const taken = new Set<number>();
     const pairs = [...together.values()].sort((first, second) => second.seconds - first.seconds);
     for (const {id, label, seconds} of pairs) {
-        if (seconds < MATCH_SECONDS || ids.has(label) || taken.has(id))
-            continue;
+        if (seconds < MATCH_SECONDS || ids.has(label) || taken.has(id)) continue;
         ids.set(label, id);
         taken.add(id);
     }

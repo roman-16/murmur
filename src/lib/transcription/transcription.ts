@@ -25,13 +25,14 @@ export function transcriptionFor(
         case 'openrouter':
             return new UploadTranscription(openrouterDictation(provider), cancellable);
         case 'xai':
-            return new StreamTranscription(
-                new XaiProtocol(provider), onPartial, cancellable);
+            return new StreamTranscription(new XaiProtocol(provider), onPartial, cancellable);
     }
 }
 
 export function recordingTranscriberFor(
-    provider: ProviderConfig, engine: Engine): RecordingTranscriber {
+    provider: ProviderConfig,
+    engine: Engine,
+): RecordingTranscriber {
     switch (provider.kind) {
         case 'local':
             return localRecording(engine, provider);

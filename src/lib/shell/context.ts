@@ -52,13 +52,13 @@ export class ContextWatch {
     constructor(options: ContextOptions) {
         this.#options = options;
         this.#started = this.#start().catch(error =>
-            console.error(`murmur: recording context: ${errorMessage(error)}`));
+            console.error(`murmur: recording context: ${errorMessage(error)}`),
+        );
         this.#queue = this.#started;
     }
 
     set locked(locked: boolean) {
-        if (locked === this.#locked)
-            return;
+        if (locked === this.#locked) return;
         this.#locked = locked;
         this.#append({at: this.#now(), kind: 'lock', on: locked});
     }
@@ -66,8 +66,7 @@ export class ContextWatch {
     async stop(): Promise<void> {
         this.#cancellable.cancel();
         this.#unfollow();
-        for (const disconnect of this.#disconnects.splice(0))
-            disconnect();
+        for (const disconnect of this.#disconnects.splice(0)) disconnect();
         this.#media?.destroy();
         this.#media = null;
         await this.#started;
@@ -95,12 +94,9 @@ export class ContextWatch {
             network: network ? networkName(network) : null,
             output: ready ? descriptionOf(mixer.get_default_sink()) : null,
         };
-        if (interruptedSeconds === null)
-            await appendPrivately(log, logLine(head));
-        else
-            this.#append({at: this.#now(), kind: 'interrupted', seconds: interruptedSeconds});
-        if (this.#cancellable.is_cancelled())
-            return;
+        if (interruptedSeconds === null) await appendPrivately(log, logLine(head));
+        else this.#append({at: this.#now(), kind: 'interrupted', seconds: interruptedSeconds});
+        if (this.#cancellable.is_cancelled()) return;
 
         this.#observe('microphone', {device: head.microphone, kind: 'microphone'}, 'silent');
         this.#observe('output', {device: head.output, kind: 'output'}, 'silent');
@@ -134,19 +130,23 @@ export class ContextWatch {
             mixer.connect('stream-removed', sync),
         ];
         this.#disconnects.push(() => ids.forEach(id => mixer.disconnect(id)));
-        if (this.#media)
-            this.#media.onChanged = sync;
+        if (this.#media) this.#media.onChanged = sync;
         this.#syncSound(mixer, 'now');
     }
 
     #syncSound(mixer: Gvc.MixerControl, how: How): void {
-        if (mixer.get_state() !== Gvc.MixerControlState.READY)
-            return;
-        this.#observe('microphone',
-            {device: descriptionOf(mixer.get_default_source()), kind: 'microphone'}, how);
-        this.#observe('output', {device: descriptionOf(mixer.get_default_sink()), kind: 'output'}, how);
-        if (!this.#options.follow)
-            return;
+        if (mixer.get_state() !== Gvc.MixerControlState.READY) return;
+        this.#observe(
+            'microphone',
+            {device: descriptionOf(mixer.get_default_source()), kind: 'microphone'},
+            how,
+        );
+        this.#observe(
+            'output',
+            {device: descriptionOf(mixer.get_default_sink()), kind: 'output'},
+            how,
+        );
+        if (!this.#options.follow) return;
 
         const players = this.#media?.players ?? [];
         const playing = new Map<string, Presence>();
@@ -170,8 +170,7 @@ export class ContextWatch {
         const calls = new Map<string, Presence>();
         for (const stream of mixer.get_source_outputs()) {
             const app = appOf(stream);
-            if (!app || LEVEL_METERS.includes(stream.get_application_id() ?? ''))
-                continue;
+            if (!app || LEVEL_METERS.includes(stream.get_application_id() ?? '')) continue;
             calls.set(app.toLowerCase(), {
                 off: {app, kind: 'call', on: false},
                 on: {app, kind: 'call', on: true},
@@ -184,8 +183,7 @@ export class ContextWatch {
         for (const [name, {off, on}] of present) {
             this.#observe(`${prefix}:${name}`, on, how);
             const watched = this.#watched.get(`${prefix}:${name}`);
-            if (watched)
-                watched.off = off;
+            if (watched) watched.off = off;
         }
         for (const [key, watched] of this.#watched) {
             if (key.startsWith(`${prefix}:`) && !present.has(key.slice(prefix.length + 1)))
@@ -206,8 +204,7 @@ export class ContextWatch {
         const window = global.display.focus_window;
         if (window !== this.#followed?.window) {
             this.#unfollow();
-            if (window)
-                this.#follow(window);
+            if (window) this.#follow(window);
         }
         this.#observe('focus', window ? windowMoment('focused', window) : null, how);
     }
@@ -240,8 +237,7 @@ export class ContextWatch {
     // recording is known only to the shell's own indicator.
     #watchSharing(): void {
         const indicator = Main.panel.statusArea['screenSharing'];
-        if (!(indicator instanceof Clutter.Actor))
-            return;
+        if (!(indicator instanceof Clutter.Actor)) return;
         const sync = (how: How) =>
             this.#observe('sharing', {kind: 'sharing', on: indicator.visible}, how);
         const id = indicator.connect('notify::visible', () => sync('settle'));
@@ -254,9 +250,12 @@ export class ContextWatch {
         const {awaySeconds} = this.#options;
         let activeId = 0;
         const idleId = monitor.add_idle_watch(awaySeconds * 1000, () => {
-            this.#append({at: Math.max(0, this.#now() - awaySeconds), kind: 'away', seconds: awaySeconds});
-            if (activeId)
-                return;
+            this.#append({
+                at: Math.max(0, this.#now() - awaySeconds),
+                kind: 'away',
+                seconds: awaySeconds,
+            });
+            if (activeId) return;
             activeId = monitor.add_user_active_watch(() => {
                 activeId = 0;
                 this.#append({at: this.#now(), kind: 'back'});
@@ -264,13 +263,13 @@ export class ContextWatch {
         });
         this.#disconnects.push(() => {
             monitor.remove_watch(idleId);
-            if (activeId)
-                monitor.remove_watch(activeId);
+            if (activeId) monitor.remove_watch(activeId);
         });
     }
 
     #watchNetwork(client: NM.Client): void {
-        const sync = () => this.#observe('network', {kind: 'network', name: networkName(client)}, 'settle');
+        const sync = () =>
+            this.#observe('network', {kind: 'network', name: networkName(client)}, 'settle');
         const ids = [
             client.connect('active-connection-added', sync),
             client.connect('active-connection-removed', sync),
@@ -280,32 +279,32 @@ export class ContextWatch {
     }
 
     #observe(key: string, moment: Moment | null, how: How = 'settle'): void {
-        const watched = this.#watched.get(key) ?? {begun: false, off: null, pending: null, written: null};
+        const watched = this.#watched.get(key) ?? {
+            begun: false,
+            off: null,
+            pending: null,
+            written: null,
+        };
         this.#watched.set(key, watched);
         const change = {id: JSON.stringify(moment), moment, since: this.#now()};
         if (how !== 'settle') {
             this.#settle(watched, change, how === 'silent');
             return;
         }
-        if (watched.written === change.id)
-            watched.pending = null;
-        else if (watched.pending?.id !== change.id)
-            watched.pending = change;
+        if (watched.written === change.id) watched.pending = null;
+        else if (watched.pending?.id !== change.id) watched.pending = change;
     }
 
     #settle(watched: Watched, change: Change, silent: boolean): void {
         watched.pending = null;
-        if (watched.written === change.id)
-            return;
+        if (watched.written === change.id) return;
         watched.written = change.id;
         const {moment} = change;
-        if (!moment)
-            return;
+        if (!moment) return;
         const ending = isEnding(moment);
         const shown = !silent && (!ending || watched.begun);
         watched.begun = !ending;
-        if (shown)
-            this.#append({...moment, at: change.since});
+        if (shown) this.#append({...moment, at: change.since});
     }
 
     #tick(): void {
@@ -318,8 +317,7 @@ export class ContextWatch {
     }
 
     #append(happened: Happened): void {
-        if (this.#cancellable.is_cancelled())
-            return;
+        if (this.#cancellable.is_cancelled()) return;
         const {log} = this.#options;
         this.#queue = this.#queue
             .then(() => appendPrivately(log, logLine(happened)))
@@ -327,7 +325,10 @@ export class ContextWatch {
     }
 
     #now(): number {
-        return Math.max(0, Math.round((GLib.get_monotonic_time() - this.#options.startedUs) / 100000) / 10);
+        return Math.max(
+            0,
+            Math.round((GLib.get_monotonic_time() - this.#options.startedUs) / 100000) / 10,
+        );
     }
 }
 
@@ -345,8 +346,10 @@ function isEnding(moment: Moment): boolean {
 }
 
 function windowMoment(kind: 'focused' | 'open', window: Meta.Window): Moment {
-    const app = Shell.WindowTracker.get_default().get_window_app(window)?.get_name() ||
-        window.get_wm_class() || '';
+    const app =
+        Shell.WindowTracker.get_default().get_window_app(window)?.get_name() ||
+        window.get_wm_class() ||
+        '';
     return {app, kind, title: window.get_title() ?? ''};
 }
 
@@ -358,7 +361,8 @@ async function openNetwork(cancellable: Gio.Cancellable): Promise<NM.Client | nu
     try {
         return await fromAsync(
             callback => NM.Client.new_async(cancellable, callback),
-            result => NM.Client.new_finish(result));
+            result => NM.Client.new_finish(result),
+        );
     } catch {
         return null;
     }
@@ -367,7 +371,8 @@ async function openNetwork(cancellable: Gio.Cancellable): Promise<NM.Client | nu
 function networkName(client: NM.Client): string | null {
     const primary = client.get_primary_connection();
     const names = primary && !primary.get_vpn() && primary.get_id() ? [primary.get_id()] : [];
-    const vpns = client.get_active_connections()
+    const vpns = client
+        .get_active_connections()
         .filter(connection => connection.get_vpn() && connection.get_id())
         .map(connection => `VPN ${connection.get_id()}`);
     return [...names, ...vpns].join(', ') || null;

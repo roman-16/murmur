@@ -8,14 +8,34 @@ import {
     type Pin,
     pinsOf,
     planOf,
-    wantedOn
+    wantedOn,
 } from '../src/lib/transcription/engine-files.ts';
 
 const PINS: Pin[] = [
-    pin({name: 'murmur_engine-1.0.1-py3-none-any.whl', purpose: 'engine', size: 9_100, version: '1.0.1'}),
-    pin({name: 'silero.gguf', purpose: 'speech', size: 1_000, url: 'https://huggingface.co/silero.gguf'}),
-    pin({name: 'sortformer.gguf', purpose: 'speakers', size: 2_000, url: 'https://huggingface.co/sortformer.gguf'}),
-    pin({name: 'transcribe_cpp-0.5.0-py3-none-any.whl', purpose: 'transcribe', size: 50, version: '0.5.0'}),
+    pin({
+        name: 'murmur_engine-1.0.1-py3-none-any.whl',
+        purpose: 'engine',
+        size: 9_100,
+        version: '1.0.1',
+    }),
+    pin({
+        name: 'silero.gguf',
+        purpose: 'speech',
+        size: 1_000,
+        url: 'https://huggingface.co/silero.gguf',
+    }),
+    pin({
+        name: 'sortformer.gguf',
+        purpose: 'speakers',
+        size: 2_000,
+        url: 'https://huggingface.co/sortformer.gguf',
+    }),
+    pin({
+        name: 'transcribe_cpp-0.5.0-py3-none-any.whl',
+        purpose: 'transcribe',
+        size: 50,
+        version: '0.5.0',
+    }),
     pin({
         machine: 'x86_64',
         name: 'transcribe_cpp_native-0.5.0-x86_64.whl',
@@ -59,7 +79,7 @@ test('a computer gets the files made for it and the ones made for every computer
 });
 
 test('a computer the engine is not made for is told so', () => {
-    expect(() => wantedOn(PINS, 'riscv64')).toThrow('The engine isn\'t made for riscv64 computers');
+    expect(() => wantedOn(PINS, 'riscv64')).toThrow("The engine isn't made for riscv64 computers");
 });
 
 test('everything is downloaded the first time', () => {
@@ -94,11 +114,14 @@ test('a model of the wrong size is downloaded again', () => {
 });
 
 test('a wheel downloaded but never unpacked is unpacked without being fetched again', () => {
-    const halfway = installed({
-        'murmur_engine-1.0.1-py3-none-any.whl': 9_100,
-        'silero.gguf': 1_000,
-        'sortformer.gguf': 2_000,
-    }, ['transcribe_cpp-0.5.0-py3-none-any', 'transcribe_cpp_native-0.5.0-x86_64']);
+    const halfway = installed(
+        {
+            'murmur_engine-1.0.1-py3-none-any.whl': 9_100,
+            'silero.gguf': 1_000,
+            'sortformer.gguf': 2_000,
+        },
+        ['transcribe_cpp-0.5.0-py3-none-any', 'transcribe_cpp_native-0.5.0-x86_64'],
+    );
     const plan = planOf(missingOf(WANTED, halfway), halfway);
     expect(plan.bytes).toBe(0);
     expect(plan.offer.engine).toBe('1.0.1');
@@ -127,10 +150,16 @@ test('the helper models are named by what they do', () => {
 });
 
 test('the pins Murmur ships name transcribe.cpp at the version murmur-engine depends on', async () => {
-    const pins = pinsOf(await Bun.file(new URL('../src/lib/transcription/engine.json', import.meta.url)).text());
+    const pins = pinsOf(
+        await Bun.file(new URL('../src/lib/transcription/engine.json', import.meta.url)).text(),
+    );
     const pyproject = Bun.TOML.parse(
-        await Bun.file(new URL('../engine/pyproject.toml', import.meta.url)).text()) as
-        {project: {dependencies: string[]}};
-    const versions = new Set(pins.filter(pinned => pinned.purpose === 'transcribe').map(pinned => pinned.version));
-    expect([...versions].map(version => `transcribe-cpp==${version}`)).toEqual(pyproject.project.dependencies);
+        await Bun.file(new URL('../engine/pyproject.toml', import.meta.url)).text(),
+    ) as {project: {dependencies: string[]}};
+    const versions = new Set(
+        pins.filter(pinned => pinned.purpose === 'transcribe').map(pinned => pinned.version),
+    );
+    expect([...versions].map(version => `transcribe-cpp==${version}`)).toEqual(
+        pyproject.project.dependencies,
+    );
 });

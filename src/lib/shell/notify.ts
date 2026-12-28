@@ -21,8 +21,7 @@ export function notify(message: Message): void {
         source: murmur(),
         title: message.title,
     });
-    for (const action of actions)
-        notification.addAction(action.label, action.run);
+    for (const action of actions) notification.addAction(action.label, action.run);
     murmur().addNotification(notification);
 }
 
@@ -34,15 +33,13 @@ export function withdrawAll(): void {
 // The tray drops a source once its last notification is gone, so there is one
 // for as long as Murmur has something to say and a new one after that.
 function murmur(): MessageTray.Source {
-    if (source)
-        return source;
+    if (source) return source;
     const created = new MessageTray.Source({
         iconName: 'audio-input-microphone-symbolic',
         title: 'Murmur',
     });
     created.connect('destroy', () => {
-        if (source === created)
-            source = null;
+        if (source === created) source = null;
     });
     Main.messageTray.add(created);
     source = created;

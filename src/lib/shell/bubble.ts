@@ -41,7 +41,7 @@ class Waveform extends St.DrawingArea {
         cr.setLineWidth(pitch);
         this.#levels.forEach((level, index) => {
             const x = pitch * (index * 2 + 0.5);
-            const reach = level * (height - pitch) / 2;
+            const reach = (level * (height - pitch)) / 2;
             cr.moveTo(x, height / 2 - reach);
             cr.lineTo(x, height / 2 + reach);
         });
@@ -98,8 +98,7 @@ export class Bubble {
         });
         // GNOME 47's box takes `vertical` and later ones `orientation`, while
         // the layout manager inside it takes `orientation` in all of them.
-        (this.#body.layout_manager as Clutter.BoxLayout).orientation =
-            Clutter.Orientation.VERTICAL;
+        (this.#body.layout_manager as Clutter.BoxLayout).orientation = Clutter.Orientation.VERTICAL;
         this.#body.add_child(lead);
         this.#body.add_child(this.#words);
 
@@ -188,26 +187,26 @@ export class Bubble {
     }
 
     #clearResult(): void {
-        if (!this.#resultId)
-            return;
+        if (!this.#resultId) return;
         GLib.source_remove(this.#resultId);
         this.#resultId = 0;
     }
 
     #follow(): void {
         const index = workingMonitorIndex();
-        if (this.#constraint.index !== index)
-            this.#constraint.index = index;
+        if (this.#constraint.index !== index) this.#constraint.index = index;
     }
 
     #onPointerMoved(): void {
         const [x, y] = global.get_pointer();
         const [left, top] = this.#body.get_transformed_position();
         const [width, height] = this.#body.get_transformed_size();
-        const near = x >= left - NEAR_PX && x <= left + width + NEAR_PX &&
-            y >= top - NEAR_PX && y <= top + height + NEAR_PX;
-        if (near === this.#near)
-            return;
+        const near =
+            x >= left - NEAR_PX &&
+            x <= left + width + NEAR_PX &&
+            y >= top - NEAR_PX &&
+            y <= top + height + NEAR_PX;
+        if (near === this.#near) return;
 
         this.#near = near;
         this.#body.ease({
@@ -223,8 +222,7 @@ type DisplayCursorTracker = {get_for_display(display: Meta.Display): Meta.Cursor
 // GNOME 47 hands the cursor tracker out through the display, 48 and later
 // through the backend.
 function cursorTracker(): Meta.CursorTracker {
-    if ('get_cursor_tracker' in global.backend)
-        return global.backend.get_cursor_tracker();
+    if ('get_cursor_tracker' in global.backend) return global.backend.get_cursor_tracker();
     return (Meta.CursorTracker as unknown as DisplayCursorTracker).get_for_display(global.display);
 }
 

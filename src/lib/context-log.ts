@@ -48,9 +48,10 @@ export function headOf(text: string): Head | null {
 
 export function contextOf(text: string, audio: string): ContextLog | null {
     const head = headOf(text);
-    if (head?.audio !== audio)
-        return null;
-    const moments = text.split('\n').slice(1)
+    if (head?.audio !== audio) return null;
+    const moments = text
+        .split('\n')
+        .slice(1)
         .map(line => happenedOf(parsedLine(line)))
         .filter(moment => moment !== null);
     return {head, moments};
@@ -58,15 +59,19 @@ export function contextOf(text: string, audio: string): ContextLog | null {
 
 function happenedOf(parsed: Record<string, unknown> | null): Happened | null {
     const kind = parsed?.kind;
-    if (!parsed || typeof kind !== 'string' || !Object.hasOwn(FIELDS, kind) ||
-        typeof parsed.at !== 'number' || !Number.isFinite(parsed.at))
+    if (
+        !parsed ||
+        typeof kind !== 'string' ||
+        !Object.hasOwn(FIELDS, kind) ||
+        typeof parsed.at !== 'number' ||
+        !Number.isFinite(parsed.at)
+    )
         return null;
     const happened: Record<string, unknown> = {at: parsed.at, kind};
     for (const [name, field] of Object.entries(FIELDS[kind as Moment['kind']])) {
         const value = parsed[name];
         if (field === 'text') {
-            if (value !== null && typeof value !== 'string')
-                return null;
+            if (value !== null && typeof value !== 'string') return null;
         } else if (typeof value !== field) {
             return null;
         }
@@ -76,12 +81,11 @@ function happenedOf(parsed: Record<string, unknown> | null): Happened | null {
 }
 
 function parsedLine(line: string): Record<string, unknown> | null {
-    if (!line.trim())
-        return null;
+    if (!line.trim()) return null;
     try {
         const parsed: unknown = JSON.parse(line);
         return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-            ? parsed as Record<string, unknown>
+            ? (parsed as Record<string, unknown>)
             : null;
     } catch {
         return null;

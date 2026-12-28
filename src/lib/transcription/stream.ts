@@ -31,8 +31,10 @@ export class StreamTranscription implements Transcription {
     #text = '';
 
     constructor(
-        protocol: StreamProtocol, onPartial: (text: string) => void,
-        cancellable: Gio.Cancellable) {
+        protocol: StreamProtocol,
+        onPartial: (text: string) => void,
+        cancellable: Gio.Cancellable,
+    ) {
         this.#cancellable = cancellable;
         this.#onPartial = onPartial;
         this.#protocol = protocol;
@@ -51,15 +53,22 @@ export class StreamTranscription implements Transcription {
         const priority = GLib.PRIORITY_DEFAULT;
         try {
             this.#connection = await fromAsync(
-                callback => http.websocket_connect_async(
-                    message, null, null, priority, this.#cancellable, callback),
-                result => http.websocket_connect_finish(result));
+                callback =>
+                    http.websocket_connect_async(
+                        message,
+                        null,
+                        null,
+                        priority,
+                        this.#cancellable,
+                        callback,
+                    ),
+                result => http.websocket_connect_finish(result),
+            );
         } catch (error) {
             this.#settled = true;
             this.#release();
             this.#dispose();
-            if (isCancelled(error))
-                throw error;
+            if (isCancelled(error)) throw error;
             throw new Error(refusal(message) ?? `websocket: ${errorMessage(error)}`);
         }
 
@@ -75,13 +84,11 @@ export class StreamTranscription implements Transcription {
             this.#pending.push(chunk);
             return;
         }
-        for (const frame of this.#protocol.audio(chunk))
-            this.#send(frame);
+        for (const frame of this.#protocol.audio(chunk)) this.#send(frame);
     }
 
     end(): void {
-        if (this.#ended)
-            return;
+        if (this.#ended) return;
         this.#ended = true;
         this.#flush();
         this.#awaitTail();
@@ -95,29 +102,23 @@ export class StreamTranscription implements Transcription {
     // session still being opened has gone up, or the service would stop
     // listening before it heard any of it.
     #flush(): void {
-        if (!this.#protocol.ready)
-            return;
+        if (!this.#protocol.ready) return;
         this.#clearSetup();
         const pending = this.#pending;
         this.#pending = [];
-        for (const chunk of pending)
-            this.audio(chunk);
-        if (!this.#ended || this.#endSent)
-            return;
+        for (const chunk of pending) this.audio(chunk);
+        if (!this.#ended || this.#endSent) return;
         this.#endSent = true;
-        for (const frame of this.#protocol.end())
-            this.#send(frame);
+        for (const frame of this.#protocol.end()) this.#send(frame);
     }
 
     // A service may send its JSON in binary frames as readily as in text ones,
     // so the frame type says nothing about whether this is for us.
     #onMessage(bytes: GLib.Bytes): void {
-        if (this.#settled)
-            return;
+        if (this.#settled) return;
 
         const data = bytes.get_data();
-        if (!data)
-            return;
+        if (!data) return;
 
         for (const event of this.#protocol.receive(new TextDecoder().decode(data))) {
             switch (event.kind) {
@@ -144,8 +145,7 @@ export class StreamTranscription implements Transcription {
     // there is. A rejected key arrives exactly this way, after a handshake that
     // succeeded.
     #onClosed(): void {
-        if (this.#settled)
-            return;
+        if (this.#settled) return;
         if (this.#ended) {
             this.#finish();
             return;
@@ -156,8 +156,7 @@ export class StreamTranscription implements Transcription {
     }
 
     #awaitSetup(): void {
-        if (this.#protocol.ready)
-            return;
+        if (this.#protocol.ready) return;
         this.#clearSetup();
         this.#setupId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SETUP_TIMEOUT_MS, () => {
             this.#setupId = 0;
@@ -167,8 +166,7 @@ export class StreamTranscription implements Transcription {
     }
 
     #awaitTail(): void {
-        if (this.#tailId || this.#settled)
-            return;
+        if (this.#tailId || this.#settled) return;
         this.#tailId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TAIL_TIMEOUT_MS, () => {
             this.#tailId = 0;
             this.#finish();
@@ -177,17 +175,13 @@ export class StreamTranscription implements Transcription {
     }
 
     #send(frame: Frame): void {
-        if (this.#connection?.get_state() !== Soup.WebsocketState.OPEN)
-            return;
-        if (typeof frame === 'string')
-            this.#connection.send_text(frame);
-        else
-            this.#connection.send_binary(frame);
+        if (this.#connection?.get_state() !== Soup.WebsocketState.OPEN) return;
+        if (typeof frame === 'string') this.#connection.send_text(frame);
+        else this.#connection.send_binary(frame);
     }
 
     #finish(): void {
-        if (this.#settled)
-            return;
+        if (this.#settled) return;
         if (!this.#protocol.ready) {
             this.#fail('the service did not start a transcription session');
             return;
@@ -203,8 +197,7 @@ export class StreamTranscription implements Transcription {
     }
 
     #fail(reason: string): void {
-        if (this.#settled)
-            return;
+        if (this.#settled) return;
         this.#settled = true;
         this.#release();
         this.#dispose();
@@ -212,16 +205,14 @@ export class StreamTranscription implements Transcription {
     }
 
     #abort(): void {
-        if (this.#settled)
-            return;
+        if (this.#settled) return;
         this.#settled = true;
         this.#dispose();
         this.#completion.reject(new Error('cancelled'));
     }
 
     #clearSetup(): void {
-        if (!this.#setupId)
-            return;
+        if (!this.#setupId) return;
         GLib.source_remove(this.#setupId);
         this.#setupId = 0;
     }
@@ -253,8 +244,7 @@ export class StreamTranscription implements Transcription {
 // handshake failed, so the status is the explanation there is.
 function refusal(message: Soup.Message): string | null {
     const status = message.status_code;
-    if (status < Soup.Status.CONTINUE || status === Soup.Status.SWITCHING_PROTOCOLS)
-        return null;
+    if (status < Soup.Status.CONTINUE || status === Soup.Status.SWITCHING_PROTOCOLS) return null;
     const reason = message.get_reason_phrase();
     return `the service refused the connection (${reason ? `${status} ${reason}` : status})`;
 }

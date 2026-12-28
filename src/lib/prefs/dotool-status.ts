@@ -10,7 +10,8 @@ import {dotoolTiers} from '../dotool.js';
 import {errorMessage} from '../errors.js';
 
 const GUIDE = 'https://github.com/roman-16/murmur/blob/main/docs/text-insertion.md#dotool';
-const PROBE_FLAGS = Gio.SubprocessFlags.STDIN_PIPE |
+const PROBE_FLAGS =
+    Gio.SubprocessFlags.STDIN_PIPE |
     Gio.SubprocessFlags.STDOUT_SILENCE |
     Gio.SubprocessFlags.STDERR_SILENCE;
 const PROBE_TIMEOUT_MS = 1500;
@@ -57,10 +58,8 @@ export function makeDotoolStatusRow(window: Adw.PreferencesWindow): Adw.ActionRo
     const show = (status: DotoolStatus) => {
         const {cssClass, iconName, subtitle, title} = describe(status);
         icon.icon_name = iconName;
-        for (const state of STATE_CLASSES)
-            icon.remove_css_class(state);
-        if (cssClass)
-            icon.add_css_class(cssClass);
+        for (const state of STATE_CLASSES) icon.remove_css_class(state);
+        if (cssClass) icon.add_css_class(cssClass);
         row.title = title;
         row.subtitle = subtitle;
         recheck.visible = status.kind !== 'active';
@@ -72,8 +71,7 @@ export function makeDotoolStatusRow(window: Adw.PreferencesWindow): Adw.ActionRo
     let probeTimeoutId = 0;
 
     const clearProbeTimeout = () => {
-        if (!probeTimeoutId)
-            return;
+        if (!probeTimeoutId) return;
         GLib.source_remove(probeTimeoutId);
         probeTimeoutId = 0;
     };
@@ -103,13 +101,13 @@ export function makeDotoolStatusRow(window: Adw.PreferencesWindow): Adw.ActionRo
         try {
             await fromAsync(
                 callback => process.communicate_utf8_async('', null, callback),
-                result => process.communicate_utf8_finish(result));
+                result => process.communicate_utf8_finish(result),
+            );
             return process.get_successful();
         } catch {
             return false;
         } finally {
-            if (probe === process)
-                endProbe();
+            if (probe === process) endProbe();
         }
     };
 
@@ -117,8 +115,7 @@ export function makeDotoolStatusRow(window: Adw.PreferencesWindow): Adw.ActionRo
         const current = ++generation;
         show({kind: 'checking'});
         const status = await checkDotool(answers, () => current !== generation);
-        if (status && current === generation)
-            show(status);
+        if (status && current === generation) show(status);
     };
 
     recheck.connect('clicked', () => void refresh());
@@ -132,31 +129,26 @@ export function makeDotoolStatusRow(window: Adw.PreferencesWindow): Adw.ActionRo
 
 async function checkDotool(
     answers: (bin: string) => Promise<boolean>,
-    superseded: () => boolean): Promise<DotoolStatus | null> {
+    superseded: () => boolean,
+): Promise<DotoolStatus | null> {
     const tiers = dotoolTiers();
-    if (tiers.length === 0)
-        return {kind: 'notinstalled'};
+    if (tiers.length === 0) return {kind: 'notinstalled'};
 
     for (const bin of tiers) {
-        if (superseded())
-            return null;
-        if (await answers(bin))
-            return {kind: 'active'};
+        if (superseded()) return null;
+        if (await answers(bin)) return {kind: 'active'};
     }
     return superseded() ? null : await diagnose();
 }
 
 async function diagnose(): Promise<DotoolStatus> {
-    if (!GLib.file_test('/dev/uinput', GLib.FileTest.EXISTS))
-        return {kind: 'nouinput'};
+    if (!GLib.file_test('/dev/uinput', GLib.FileTest.EXISTS)) return {kind: 'nouinput'};
 
     const gid = uinputGid();
-    if (gid === null || sessionGids().has(gid))
-        return {kind: 'unreachable'};
+    if (gid === null || sessionGids().has(gid)) return {kind: 'unreachable'};
 
     const group = await lookupGroup(gid);
-    if (!group)
-        return {kind: 'unreachable'};
+    if (!group) return {kind: 'unreachable'};
 
     return group.members.includes(GLib.get_user_name())
         ? {group: group.name, kind: 'relogin'}
@@ -179,8 +171,7 @@ function sessionGids(): Set<number> {
     for (const raw of new TextDecoder().decode(contents).split('\n')) {
         const line = raw.trim();
         if (line.startsWith('Groups:') || line.startsWith('Gid:')) {
-            for (const token of line.split(/\s+/).slice(1))
-                gids.add(Number(token));
+            for (const token of line.split(/\s+/).slice(1)) gids.add(Number(token));
         }
     }
     return gids;
@@ -188,18 +179,17 @@ function sessionGids(): Set<number> {
 
 async function lookupGroup(gid: number): Promise<{members: string[]; name: string} | null> {
     const getent = GLib.find_program_in_path('getent');
-    if (!getent)
-        return null;
+    if (!getent) return null;
 
     const flags = Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE;
     try {
         const process = Gio.Subprocess.new([getent, 'group', String(gid)], flags);
         const [, stdout] = await fromAsync(
             callback => process.communicate_utf8_async(null, null, callback),
-            result => process.communicate_utf8_finish(result));
+            result => process.communicate_utf8_finish(result),
+        );
         const [name, , , members] = stdout.trim().split(':');
-        if (!name)
-            return null;
+        if (!name) return null;
         return {members: (members ?? '').split(',').filter(Boolean), name};
     } catch {
         return null;
@@ -242,13 +232,20 @@ function describe(status: DotoolStatus): RowContent {
 }
 
 function unavailableReason(
-    status: {group: string; kind: 'notmember'} | {kind: 'notinstalled'} | {kind: 'nouinput'} |
-    {kind: 'unreachable'}): string {
+    status:
+        | {group: string; kind: 'notmember'}
+        | {kind: 'notinstalled'}
+        | {kind: 'nouinput'}
+        | {kind: 'unreachable'},
+): string {
     switch (status.kind) {
         case 'notinstalled':
             return _('dotool is not installed.');
         case 'notmember':
-            return _('You are not in the “%s” group, which may use /dev/uinput.').replace('%s', status.group);
+            return _('You are not in the “%s” group, which may use /dev/uinput.').replace(
+                '%s',
+                status.group,
+            );
         case 'nouinput':
             return _('/dev/uinput is missing.');
         default:
@@ -261,9 +258,12 @@ async function openGuide(window: Adw.PreferencesWindow): Promise<void> {
     try {
         await fromAsync(
             callback => launcher.launch(window, null, callback),
-            result => launcher.launch_finish(result));
+            result => launcher.launch_finish(result),
+        );
     } catch (error) {
-        if (!(error instanceof GLib.Error && error.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED)))
+        if (!(
+            error instanceof GLib.Error && error.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED)
+        ))
             console.error(`murmur: dotool guide: ${errorMessage(error)}`);
     }
 }

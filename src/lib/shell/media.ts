@@ -18,7 +18,7 @@ export type Player = {
     artist: string | null;
     canPause: boolean;
     name: string;
-    status: typeof STATUSES[number];
+    status: (typeof STATUSES)[number];
     title: string | null;
 };
 
@@ -36,25 +36,40 @@ export class MediaPlayers {
     static async open(cancellable: Gio.Cancellable): Promise<MediaPlayers> {
         const media = new MediaPlayers(cancellable);
         media.#subscriptionId = Gio.DBus.session.signal_subscribe(
-            BUS, BUS, 'NameOwnerChanged', '/org/freedesktop/DBus', null,
+            BUS,
+            BUS,
+            'NameOwnerChanged',
+            '/org/freedesktop/DBus',
+            null,
             Gio.DBusSignalFlags.NONE,
             (_connection, _sender, _path, _iface, _signal, parameters) => {
                 const [name, , owner] = parameters.deepUnpack() as [string, string, string];
-                if (!name.startsWith(PREFIX))
-                    return;
-                if (owner)
-                    void media.#add(name);
-                else
-                    media.#remove(name);
-            });
+                if (!name.startsWith(PREFIX)) return;
+                if (owner) void media.#add(name);
+                else media.#remove(name);
+            },
+        );
         try {
             const listed = await fromAsync(
-                callback => Gio.DBus.session.call(BUS, '/org/freedesktop/DBus', BUS, 'ListNames',
-                    null, new GLib.VariantType('(as)'), Gio.DBusCallFlags.NONE, -1,
-                    media.#cancellable, callback),
-                result => Gio.DBus.session.call_finish(result));
+                callback =>
+                    Gio.DBus.session.call(
+                        BUS,
+                        '/org/freedesktop/DBus',
+                        BUS,
+                        'ListNames',
+                        null,
+                        new GLib.VariantType('(as)'),
+                        Gio.DBusCallFlags.NONE,
+                        -1,
+                        media.#cancellable,
+                        callback,
+                    ),
+                result => Gio.DBus.session.call_finish(result),
+            );
             const [names] = listed.deepUnpack() as [string[]];
-            await Promise.all(names.filter(name => name.startsWith(PREFIX)).map(name => media.#add(name)));
+            await Promise.all(
+                names.filter(name => name.startsWith(PREFIX)).map(name => media.#add(name)),
+            );
         } catch (error) {
             media.destroy();
             throw error;
@@ -68,8 +83,8 @@ export class MediaPlayers {
 
     get players(): Player[] {
         return [...this.#watched.entries()].map(([name, {player, root}]) => {
-            const metadata =
-                (player.get_cached_property('Metadata')?.recursiveUnpack() ?? {}) as Record<string, unknown>;
+            const metadata = (player.get_cached_property('Metadata')?.recursiveUnpack() ??
+                {}) as Record<string, unknown>;
             const identity = root.get_cached_property('Identity')?.unpack();
             const status = player.get_cached_property('PlaybackStatus')?.unpack();
             const title = metadata['xesam:title'];
@@ -78,7 +93,8 @@ export class MediaPlayers {
                 ? artists.filter(each => typeof each === 'string' && each.trim()).join(', ')
                 : '';
             return {
-                app: typeof identity === 'string' && identity ? identity : name.slice(PREFIX.length),
+                app:
+                    typeof identity === 'string' && identity ? identity : name.slice(PREFIX.length),
                 artist: artist || null,
                 canPause: player.get_cached_property('CanPause')?.unpack() === true,
                 name,
@@ -102,8 +118,7 @@ export class MediaPlayers {
             Gio.DBus.session.signal_unsubscribe(this.#subscriptionId);
             this.#subscriptionId = 0;
         }
-        for (const name of this.#watched.keys())
-            this.#remove(name);
+        for (const name of this.#watched.keys()) this.#remove(name);
         this.onChanged = null;
     }
 
@@ -119,14 +134,27 @@ export class MediaPlayers {
     }
 
     async #add(name: string): Promise<void> {
-        if (this.#watched.has(name) || this.#adding.has(name))
-            return;
+        if (this.#watched.has(name) || this.#adding.has(name)) return;
         this.#adding.add(name);
         try {
-            const [root, player] = await Promise.all([ROOT, PLAYER].map(iface => fromAsync(
-                callback => Gio.DBusProxy.new(Gio.DBus.session, Gio.DBusProxyFlags.DO_NOT_AUTO_START,
-                    null, name, PATH, iface, this.#cancellable, callback),
-                result => Gio.DBusProxy.new_finish(result))));
+            const [root, player] = await Promise.all(
+                [ROOT, PLAYER].map(iface =>
+                    fromAsync(
+                        callback =>
+                            Gio.DBusProxy.new(
+                                Gio.DBus.session,
+                                Gio.DBusProxyFlags.DO_NOT_AUTO_START,
+                                null,
+                                name,
+                                PATH,
+                                iface,
+                                this.#cancellable,
+                                callback,
+                            ),
+                        result => Gio.DBusProxy.new_finish(result),
+                    ),
+                ),
+            );
             if (!root || !player || !player.get_name_owner() || this.#cancellable.is_cancelled())
                 return;
             const changedId = player.connect('g-properties-changed', () => this.onChanged?.());
@@ -142,8 +170,7 @@ export class MediaPlayers {
 
     #remove(name: string): void {
         const watched = this.#watched.get(name);
-        if (!watched)
-            return;
+        if (!watched) return;
         watched.player.disconnect(watched.changedId);
         this.#watched.delete(name);
         this.onChanged?.();
@@ -151,8 +178,7 @@ export class MediaPlayers {
 }
 
 export function appOf(stream: Gvc.MixerStream): string | null {
-    if (stream.is_virtual || isMurmurs(stream))
-        return null;
+    if (stream.is_virtual || isMurmurs(stream)) return null;
     return stream.get_name() || stream.get_application_id() || null;
 }
 

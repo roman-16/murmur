@@ -4,9 +4,7 @@ import Shell from 'gi://Shell';
 import {getIBusManager} from 'resource:///org/gnome/shell/misc/ibusManager.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-export type Destination =
-    | {app: string; kind: 'field'; password: boolean}
-    | {kind: 'clipboard'};
+export type Destination = {app: string; kind: 'field'; password: boolean} | {kind: 'clipboard'};
 
 // Main.inputMethod is the shell's Clutter.InputMethod plus the focus the
 // current client has, which the type definitions do not carry.
@@ -74,8 +72,7 @@ export class FocusTracker {
 
 function focusedApp(): string {
     const window = global.display.focus_window;
-    if (!window)
-        return '';
+    if (!window) return '';
     return Shell.WindowTracker.get_default().get_window_app(window)?.get_name() ?? '';
 }
 
